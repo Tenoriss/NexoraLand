@@ -5,6 +5,8 @@ export interface CharacterConfig {
   pants: string;
   hair: string;
   hat: boolean;
+  hairStyle?: string;
+  hatStyle?: string;
 }
 
 export interface Player {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
-import { ArrowLeft, ArrowRight, Check, Dices, Rotate3D, Save, Shirt, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Dices, Rotate3D, Save, Shirt, Sparkles, UserRound } from 'lucide-react';
 import { Badge, Button, Logo, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
 import { useGame } from '../context/GameContext';
@@ -10,12 +10,32 @@ import { CharacterConfig } from '../lib/api';
 import { CharacterModel } from '../game/CharacterModel';
 
 const styles = [
-  { id: 'trailblazer', name: 'Pelopor', description: 'Siap menempuh jalan apa pun', color: '#00A7C4' },
-  { id: 'scholar', name: 'Cendekia Pulau', description: 'Penuh rasa ingin tahu', color: '#426905' },
-  { id: 'ranger', name: 'Penjaga Alam', description: 'Kerasan di alam bebas', color: '#B65D65' },
+  { id: 'trailblazer', name: 'Pelopor', description: 'Sabuk kompas & pin emas', color: '#00A7C4' },
+  { id: 'scholar', name: 'Cendekia Pulau', description: 'Kacamata & dasi kupu-kupu', color: '#426905' },
+  { id: 'ranger', name: 'Penjaga Alam', description: 'Syal hangat & sabuk hutan', color: '#B65D65' },
+  { id: 'cyber', name: 'Penjaga Siber', description: 'Visor AR & lencana siber', color: '#6C5CE7' },
+  { id: 'navigator', name: 'Navigator Laut', description: 'Epaulet bahu & kerah pelaut', color: '#E09B3D' },
+  { id: 'creator', name: 'Kreator Pulau', description: 'Headphone clay & pin bintang', color: '#D96B98' },
 ];
+
+const hairStyles = [
+  { id: 'classic', name: 'Klasik' },
+  { id: 'curly', name: 'Keriting' },
+  { id: 'spiky', name: 'Landak' },
+  { id: 'bun', name: 'Cepol' },
+  { id: 'bob', name: 'Bob' },
+];
+
+const hatStyles = [
+  { id: 'explorer', name: 'Petualang' },
+  { id: 'beanie', name: 'Kupluk' },
+  { id: 'cap', name: 'Topi Santai' },
+  { id: 'headband', name: 'Ikat Kepala' },
+  { id: 'none', name: 'Tanpa Topi' },
+];
+
 const skins = ['#F2C9A5', '#DDA174', '#C98D64', '#9C6547', '#684333'];
-const shirts = ['#00A7C4', '#00687A', '#B65D65', '#8A6BBE', '#E09B3D', '#426905'];
+const shirts = ['#00A7C4', '#00687A', '#B65D65', '#8A6BBE', '#E09B3D', '#426905', '#D96B98', '#3B82F6'];
 const pants = ['#003641', '#2C3A47', '#684333', '#5B6370'];
 const hairs = ['#2B2118', '#6A4025', '#C48B45', '#D9D2C5', '#8A4B32'];
 
@@ -43,22 +63,39 @@ function Swatches({ values, selected, onChange, label }: { values: string[]; sel
 
 export default function CharacterStudio() {
   const { player, saveCharacter } = useGame();
-  const [config, setConfig] = useState<CharacterConfig>(player!.character_config);
+  const [config, setConfig] = useState<CharacterConfig>(() => ({
+    hairStyle: 'classic',
+    hatStyle: 'explorer',
+    ...player!.character_config,
+  }));
   const [saving, setSaving] = useState(false);
   const { notify } = useToast();
   const navigate = useNavigate();
 
   const update = (key: keyof CharacterConfig, value: string | boolean) => setConfig((current) => ({ ...current, [key]: value }));
+  const activeHatStyle = config.hat ? config.hatStyle || 'explorer' : 'none';
+  const activeHairStyle = config.hairStyle || 'classic';
+
+  function selectHatStyle(id: string) {
+    if (id === 'none') {
+      setConfig((current) => ({ ...current, hat: false, hatStyle: 'none' }));
+    } else {
+      setConfig((current) => ({ ...current, hat: true, hatStyle: id }));
+    }
+  }
 
   function randomize() {
     const pick = <T,>(items: T[]) => items[Math.floor(Math.random() * items.length)];
+    const chosenHat = pick(hatStyles).id;
     setConfig({
       style: pick(styles).id,
+      hairStyle: pick(hairStyles).id,
+      hatStyle: chosenHat,
+      hat: chosenHat !== 'none',
       skin: pick(skins),
       shirt: pick(shirts),
       pants: pick(pants),
       hair: pick(hairs),
-      hat: Math.random() > 0.35,
     });
   }
 
@@ -90,7 +127,7 @@ export default function CharacterStudio() {
           <div>
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[.28em] text-teal-bright">Tahap 2 dari 3 · Studio Karakter</p>
             <h1 className="font-display mt-1 text-5xl text-teal-dark">Pilih penjelajah clay-mu.</h1>
-            <p className="mt-2 text-sm text-teal-dark/55">Pilih jalur penjelajah dan sesuaikan gayamu. Karakter yang disimpan akan muncul di pulau 3D.</p>
+            <p className="mt-2 text-sm text-teal-dark/55">Pilih style karakter, gaya rambut, dan topi favoritmu. Karakter yang disimpan akan muncul di pulau 3D.</p>
           </div>
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
             <span className="rounded-full bg-teal px-3 py-2 text-white">1 Pemain</span>
@@ -102,13 +139,13 @@ export default function CharacterStudio() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1.05fr_.95fr]">
-          <Panel className="relative min-h-[520px] overflow-hidden bg-[radial-gradient(circle_at_28%_18%,#F3E8FF_0%,#DDF4F6_48%,#F4E8C8_100%)]">
+          <Panel className="relative min-h-[540px] overflow-hidden bg-[radial-gradient(circle_at_28%_18%,#F3E8FF_0%,#DDF4F6_48%,#F4E8C8_100%)]">
             <div className="absolute left-5 top-5 z-10 flex items-center gap-2 rounded-full bg-white/75 px-3 py-2 text-[10px] text-teal shadow-sm backdrop-blur">
               <Rotate3D size={14} /> Geser untuk memutar · Gulir untuk zum
             </div>
             <div className="absolute right-5 top-5 z-10 flex items-center gap-2">
               <Badge className="bg-white/80">Edisi claymorphism</Badge>
-              <Badge>{styles.find((style) => style.id === config.style)?.name}</Badge>
+              <Badge>{styles.find((style) => style.id === config.style)?.name || 'Pelopor'}</Badge>
             </div>
             <Canvas shadows camera={{ position: [3.4, 2.6, 4.7], fov: 40 }} dpr={[1, 1.7]}>
               <ambientLight intensity={1.55} />
@@ -117,11 +154,11 @@ export default function CharacterStudio() {
               <group position={[0, -1.05, 0]}>
                 <CharacterModel config={config} />
               </group>
-              <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.13, 0]}>
+              <mesh receiveShadow position={[0, -1.18, 0]}>
                 <cylinderGeometry args={[1.6, 1.72, 0.25, 48]} />
                 <meshStandardMaterial color="#B7A7D9" roughness={1} metalness={0} />
               </mesh>
-              <ContactShadows position={[0, -0.98, 0]} opacity={0.28} scale={7} blur={3.5} far={4} color="#66557F" />
+              <ContactShadows position={[0, -1.05, 0]} opacity={0.28} scale={7} blur={3.5} far={4} color="#66557F" />
               <OrbitControls enablePan={false} minDistance={3.5} maxDistance={7} minPolarAngle={Math.PI / 4} maxPolarAngle={Math.PI / 1.85} autoRotate autoRotateSpeed={1.2} target={[0, 0.75, 0]} />
             </Canvas>
             <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-teal-dark/85 px-5 py-2 text-center text-white backdrop-blur">
@@ -135,8 +172,8 @@ export default function CharacterStudio() {
               <div className="flex items-center gap-3">
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-teal-mist text-teal"><Shirt size={21} /></span>
                 <div>
-                  <h2 className="font-display text-3xl text-teal-dark">Pakaian penjelajah</h2>
-                  <p className="text-xs text-teal-dark/45">Pilih pakaian yang paling kamu suka.</p>
+                  <h2 className="font-display text-3xl text-teal-dark">Style & pakaian</h2>
+                  <p className="text-xs text-teal-dark/45">Setiap karakter punya aksesori clay unik.</p>
                 </div>
               </div>
               <button onClick={randomize} className="flex items-center gap-2 rounded-xl bg-sand px-3 py-2 text-xs font-bold text-teal-dark transition hover:bg-[#EBD9A7]" title="Acak karakter">
@@ -144,17 +181,53 @@ export default function CharacterStudio() {
               </button>
             </div>
 
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div>
-                <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">Jalur penjelajah</p>
-                <div className="grid grid-cols-3 gap-2">
+                <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">
+                  <Sparkles size={11} className="text-teal" /> Style karakter
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {styles.map((style) => (
-                    <button key={style.id} onClick={() => update('style', style.id)} className={`rounded-2xl border-2 p-3 text-left transition ${config.style === style.id ? 'border-teal bg-teal-mist' : 'border-teal/10 bg-white hover:border-teal/35'}`}>
+                    <button key={style.id} type="button" onClick={() => update('style', style.id)} className={`rounded-2xl border-2 p-3 text-left transition ${config.style === style.id ? 'border-teal bg-teal-mist' : 'border-teal/10 bg-white hover:border-teal/35'}`}>
                       <span className="mb-2 block h-2.5 w-8 rounded-full" style={{ background: style.color }} />
                       <span className="block text-xs font-bold text-teal-dark">{style.name}</span>
-                      <span className="mt-1 hidden text-[9px] leading-3 text-teal-dark/45 xl:block">{style.description}</span>
+                      <span className="mt-1 block text-[9px] leading-3 text-teal-dark/45">{style.description}</span>
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">Gaya rambut</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {hairStyles.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => update('hairStyle', item.id)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${activeHairStyle === item.id ? 'border-teal bg-teal text-white' : 'border-teal/15 bg-white text-teal-dark hover:border-teal/40'}`}
+                      >
+                        {item.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">Model topi</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {hatStyles.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectHatStyle(item.id)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${activeHatStyle === item.id ? 'border-teal bg-teal text-white' : 'border-teal/15 bg-white text-teal-dark hover:border-teal/40'}`}
+                      >
+                        {item.name}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -164,14 +237,6 @@ export default function CharacterStudio() {
                 <Swatches label="Celana" values={pants} selected={config.pants} onChange={(value) => update('pants', value)} />
                 <Swatches label="Rambut" values={hairs} selected={config.hair} onChange={(value) => update('hair', value)} />
               </div>
-
-              <label className="flex cursor-pointer items-center justify-between rounded-2xl bg-[#F5F8F8] p-4">
-                <span>
-                  <span className="block text-sm font-bold text-teal-dark">Topi penjelajah</span>
-                  <span className="text-xs text-teal-dark/45">Siluet klasik khas pulau</span>
-                </span>
-                <input type="checkbox" checked={config.hat} onChange={(event) => update('hat', event.target.checked)} className="h-5 w-5 accent-teal" />
-              </label>
             </div>
 
             <div className="mt-7 flex flex-col gap-3 border-t border-teal/10 pt-5 sm:flex-row">

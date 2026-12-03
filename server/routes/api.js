@@ -69,6 +69,8 @@ api.post('/players/register', (req, res) => {
   const id = crypto.randomUUID();
   const config = {
     style: 'trailblazer',
+    hairStyle: 'classic',
+    hatStyle: 'explorer',
     skin: '#C98D64',
     shirt: '#00A7C4',
     pants: '#003641',

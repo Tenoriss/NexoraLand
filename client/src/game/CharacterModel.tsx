@@ -8,6 +8,15 @@ function ClayMaterial({ color, roughness = 0.9 }: { color: string; roughness?: n
   return <meshStandardMaterial color={color} roughness={roughness} metalness={0} />;
 }
 
+const STYLE_ACCENTS: Record<string, string> = {
+  trailblazer: '#00687A',
+  scholar: '#C1F283',
+  ranger: '#F4E8C8',
+  cyber: '#74B9FF',
+  navigator: '#FFD166',
+  creator: '#F7B2BD',
+};
+
 export function CharacterModel({
   config,
   moving = false,
@@ -38,13 +47,21 @@ export function CharacterModel({
     }
   });
 
+  const style = config.style || 'trailblazer';
+  const hairStyle = config.hairStyle || 'classic';
+  const hatStyle = config.hat ? config.hatStyle || 'explorer' : 'none';
+  const coveredHead = hatStyle === 'explorer' || hatStyle === 'beanie' || hatStyle === 'cap';
+
   const skin = config.skin || '#C98D64';
   const shirt = config.shirt || '#00A7C4';
   const pants = config.pants || '#003641';
   const hair = config.hair || '#2B2118';
-  const accent = config.style === 'scholar' ? '#C1F283' : config.style === 'ranger' ? '#F4E8C8' : '#00687A';
-  const shoe = '#F4F0E8';
+  const accent = STYLE_ACCENTS[style] || '#00687A';
+  const shoe = style === 'cyber' ? '#24343A' : style === 'navigator' ? '#EFE8D8' : '#F4F0E8';
+  const shoeAccent = style === 'cyber' ? '#74B9FF' : style === 'creator' ? '#F7B2BD' : '#00A7C4';
   const blush = '#E8948C';
+  const sleeveCuffColor =
+    style === 'trailblazer' || style === 'creator' || style === 'navigator' ? accent : shirt;
 
   return (
     <group ref={body}>
@@ -55,8 +72,11 @@ export function CharacterModel({
             <capsuleGeometry args={[0.135, 0.38, 8, 18]} />
             <ClayMaterial color={pants} />
           </mesh>
-          <RoundedBox args={[0.3, 0.18, 0.46]} radius={0.085} smoothness={5} castShadow position={[0, -0.64, 0.075]}>
+          <RoundedBox args={[0.3, 0.2, 0.46]} radius={0.07} smoothness={5} castShadow position={[0, -0.63, 0.075]}>
             <ClayMaterial color={shoe} roughness={0.95} />
+          </RoundedBox>
+          <RoundedBox args={[0.31, 0.06, 0.47]} radius={0.02} smoothness={4} position={[0, -0.7, 0.075]}>
+            <ClayMaterial color={shoeAccent} roughness={0.95} />
           </RoundedBox>
         </group>
         <group ref={rightLeg} position={[0.21, 0, 0]}>
@@ -64,8 +84,11 @@ export function CharacterModel({
             <capsuleGeometry args={[0.135, 0.38, 8, 18]} />
             <ClayMaterial color={pants} />
           </mesh>
-          <RoundedBox args={[0.3, 0.18, 0.46]} radius={0.085} smoothness={5} castShadow position={[0, -0.64, 0.075]}>
+          <RoundedBox args={[0.3, 0.2, 0.46]} radius={0.07} smoothness={5} castShadow position={[0, -0.63, 0.075]}>
             <ClayMaterial color={shoe} roughness={0.95} />
+          </RoundedBox>
+          <RoundedBox args={[0.31, 0.06, 0.47]} radius={0.02} smoothness={4} position={[0, -0.7, 0.075]}>
+            <ClayMaterial color={shoeAccent} roughness={0.95} />
           </RoundedBox>
         </group>
       </group>
@@ -74,41 +97,145 @@ export function CharacterModel({
       <RoundedBox args={[0.84, 0.8, 0.5]} radius={0.2} smoothness={7} castShadow position={[0, 1.15, 0]}>
         <ClayMaterial color={shirt} />
       </RoundedBox>
-      <RoundedBox args={[0.34, 0.36, 0.035]} radius={0.09} smoothness={5} position={[0, 1.12, 0.263]}>
+      <RoundedBox args={[0.32, 0.34, 0.08]} radius={0.03} smoothness={5} position={[0, 1.12, 0.245]}>
         <ClayMaterial color={accent} roughness={0.95} />
       </RoundedBox>
-      <RoundedBox args={[0.6, 0.63, 0.22]} radius={0.11} smoothness={6} castShadow position={[0, 1.13, -0.32]}>
-        <ClayMaterial color="#A87350" />
+      <RoundedBox args={[0.58, 0.62, 0.26]} radius={0.09} smoothness={6} castShadow position={[0, 1.13, -0.32]}>
+        <ClayMaterial color={style === 'cyber' ? '#36455A' : '#A87350'} />
       </RoundedBox>
       {[-0.2, 0.2].map((x) => (
-        <RoundedBox key={x} args={[0.07, 0.57, 0.055]} radius={0.025} smoothness={4} position={[x, 1.22, -0.16]}>
-          <ClayMaterial color="#7C5239" />
+        <RoundedBox key={x} args={[0.08, 0.56, 0.08]} radius={0.025} smoothness={4} position={[x, 1.22, -0.16]}>
+          <ClayMaterial color={style === 'cyber' ? '#24343A' : '#7C5239'} />
         </RoundedBox>
       ))}
 
+      {/* Style-specific torso & waist outfits */}
+      {(style === 'trailblazer' || style === 'ranger') && (
+        <group position={[0, 0.82, 0]}>
+          <RoundedBox args={[0.87, 0.11, 0.53]} radius={0.04} smoothness={4} position={[0, 0, 0]}>
+            <ClayMaterial color="#7C5239" />
+          </RoundedBox>
+          <RoundedBox args={[0.16, 0.13, 0.09]} radius={0.03} smoothness={4} position={[0, 0, 0.25]}>
+            <ClayMaterial color="#F2C14E" roughness={0.55} />
+          </RoundedBox>
+        </group>
+      )}
+
+      {style === 'trailblazer' && (
+        <mesh position={[0, 1.12, 0.29]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.075, 0.075, 0.03, 20]} />
+          <ClayMaterial color="#F2C14E" roughness={0.5} />
+        </mesh>
+      )}
+
+      {style === 'scholar' && (
+        <group position={[0, 1.47, 0.23]}>
+          <mesh position={[-0.07, 0, 0]} rotation={[0, 0, 0.25]}>
+            <coneGeometry args={[0.065, 0.12, 12]} />
+            <ClayMaterial color="#00687A" />
+          </mesh>
+          <mesh position={[0.07, 0, 0]} rotation={[0, 0, -0.25]}>
+            <coneGeometry args={[0.065, 0.12, 12]} />
+            <ClayMaterial color="#00687A" />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[0.045, 16, 12]} />
+            <ClayMaterial color="#C1F283" />
+          </mesh>
+        </group>
+      )}
+
+      {style === 'ranger' && (
+        <>
+          <group position={[0, 1.52, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.29, 0.065, 10, 30]} />
+            <ClayMaterial color={accent} />
+          </group>
+          <RoundedBox args={[0.14, 0.26, 0.08]} radius={0.03} smoothness={4} position={[0.14, 1.37, 0.24]} rotation={[0, 0, -0.22]}>
+            <ClayMaterial color={accent} />
+          </RoundedBox>
+        </>
+      )}
+
+      {style === 'cyber' && (
+        <group position={[0, 1.12, 0.285]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.095, 0.022, 10, 24]} />
+            <meshStandardMaterial color="#00E5FF" emissive="#00A7C4" emissiveIntensity={0.45} roughness={0.35} />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[0.055, 18, 14]} />
+            <meshStandardMaterial color="#E0FBFF" emissive="#74B9FF" emissiveIntensity={0.5} roughness={0.3} />
+          </mesh>
+        </group>
+      )}
+
+      {style === 'navigator' && (
+        <>
+          <group position={[0, 1.51, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.29, 0.055, 10, 30]} />
+            <ClayMaterial color="#003641" />
+          </group>
+          {[-0.36, 0.36].map((x) => (
+            <RoundedBox key={x} args={[0.18, 0.07, 0.22]} radius={0.025} smoothness={4} position={[x, 1.54, 0]}>
+              <ClayMaterial color="#FFD166" roughness={0.6} />
+            </RoundedBox>
+          ))}
+          <mesh position={[0, 1.12, 0.285]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.085, 0.02, 10, 24]} />
+            <ClayMaterial color="#003641" />
+          </mesh>
+        </>
+      )}
+
+      {style === 'creator' && (
+        <>
+          <group position={[0, 1.52, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.28, 0.058, 10, 30]} />
+            <ClayMaterial color="#F7B2BD" />
+          </group>
+          <mesh position={[0, 1.12, 0.29]}>
+            <octahedronGeometry args={[0.085, 0]} />
+            <ClayMaterial color="#FFF3B0" roughness={0.45} />
+          </mesh>
+        </>
+      )}
+
       {/* Soft capsule arms */}
-      <group ref={leftArm} position={[-0.51, 1.43, 0]}>
+      <group ref={leftArm} position={[-0.49, 1.41, 0]}>
         <mesh castShadow position={[0, -0.27, 0]}>
           <capsuleGeometry args={[0.115, 0.37, 8, 18]} />
           <ClayMaterial color={shirt} />
         </mesh>
-        <mesh castShadow position={[0, -0.59, 0]}>
+        {sleeveCuffColor !== shirt && (
+          <mesh position={[0, -0.43, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.112, 0.024, 8, 22]} />
+            <ClayMaterial color={sleeveCuffColor} />
+          </mesh>
+        )}
+        <mesh castShadow position={[0, -0.56, 0]}>
           <sphereGeometry args={[0.135, 24, 18]} />
           <ClayMaterial color={skin} />
         </mesh>
       </group>
-      <group ref={rightArm} position={[0.51, 1.43, 0]}>
+      <group ref={rightArm} position={[0.49, 1.41, 0]}>
         <mesh castShadow position={[0, -0.27, 0]}>
           <capsuleGeometry args={[0.115, 0.37, 8, 18]} />
           <ClayMaterial color={shirt} />
         </mesh>
-        <mesh castShadow position={[0, -0.59, 0]}>
+        {sleeveCuffColor !== shirt && (
+          <mesh position={[0, -0.43, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.112, 0.024, 8, 22]} />
+            <ClayMaterial color={sleeveCuffColor} />
+          </mesh>
+        )}
+        <mesh castShadow position={[0, -0.56, 0]}>
           <sphereGeometry args={[0.135, 24, 18]} />
           <ClayMaterial color={skin} />
         </mesh>
       </group>
 
-      {/* Rounded head, ears, and smooth clay hair */}
+      {/* Rounded head and ears */}
       <mesh castShadow position={[0, 1.86, 0]} scale={[1, 0.96, 0.96]}>
         <sphereGeometry args={[0.405, 36, 28]} />
         <ClayMaterial color={skin} roughness={0.95} />
@@ -119,14 +246,95 @@ export function CharacterModel({
           <ClayMaterial color={skin} roughness={0.95} />
         </mesh>
       ))}
+
+      {/* Hairstyles */}
       <mesh position={[0, 2.055, -0.015]} scale={[1.015, 0.7, 1.015]}>
         <sphereGeometry args={[0.405, 36, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <ClayMaterial color={hair} roughness={1} />
       </mesh>
-      <mesh position={[0, 2.2, 0.26]} scale={[0.75, 0.35, 0.5]}>
-        <sphereGeometry args={[0.19, 24, 16]} />
-        <ClayMaterial color={hair} roughness={1} />
-      </mesh>
+
+      {hairStyle === 'classic' && (
+        <mesh position={[0, 2.2, 0.26]} scale={[0.75, 0.35, 0.5]}>
+          <sphereGeometry args={[0.19, 24, 16]} />
+          <ClayMaterial color={hair} roughness={1} />
+        </mesh>
+      )}
+
+      {hairStyle === 'curly' && (
+        <group>
+          {[
+            [-0.22, 2.18, 0.24, 0.13],
+            [0, 2.22, 0.28, 0.14],
+            [0.22, 2.18, 0.24, 0.13],
+            [-0.33, 2.06, 0.08, 0.12],
+            [0.33, 2.06, 0.08, 0.12],
+            ...(coveredHead ? [] : [[0, 2.33, 0, 0.16], [-0.18, 2.29, -0.06, 0.13], [0.18, 2.29, -0.06, 0.13]]),
+          ].map(([x, y, z, r], index) => (
+            <mesh key={index} castShadow position={[x, y, z]}>
+              <sphereGeometry args={[r, 18, 14]} />
+              <ClayMaterial color={hair} roughness={1} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {hairStyle === 'spiky' && (
+        <group>
+          {[
+            { pos: [0, 2.23, 0.24] as [number, number, number], rot: [0.45, 0, 0] as [number, number, number] },
+            { pos: [-0.16, 2.21, 0.2] as [number, number, number], rot: [0.4, 0, 0.35] as [number, number, number] },
+            { pos: [0.16, 2.21, 0.2] as [number, number, number], rot: [0.4, 0, -0.35] as [number, number, number] },
+            ...(coveredHead
+              ? []
+              : [
+                  { pos: [0, 2.37, 0.02] as [number, number, number], rot: [0.1, 0, 0] as [number, number, number] },
+                  { pos: [-0.17, 2.33, -0.05] as [number, number, number], rot: [-0.2, 0, 0.32] as [number, number, number] },
+                  { pos: [0.17, 2.33, -0.05] as [number, number, number], rot: [-0.2, 0, -0.32] as [number, number, number] },
+                ]),
+          ].map((spike, index) => (
+            <mesh key={index} castShadow position={spike.pos} rotation={spike.rot}>
+              <coneGeometry args={[0.105, 0.25, 14]} />
+              <ClayMaterial color={hair} roughness={1} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {hairStyle === 'bun' && (
+        <group>
+          <mesh position={[0, 2.18, 0.26]} scale={[0.85, 0.32, 0.45]}>
+            <sphereGeometry args={[0.18, 24, 16]} />
+            <ClayMaterial color={hair} roughness={1} />
+          </mesh>
+          <mesh castShadow position={coveredHead ? [0, 2.02, -0.44] : [0, 2.41, -0.14]}>
+            <sphereGeometry args={[0.17, 24, 18]} />
+            <ClayMaterial color={hair} roughness={1} />
+          </mesh>
+          <mesh position={coveredHead ? [0, 2.02, -0.37] : [0, 2.31, -0.11]} rotation={[coveredHead ? 0 : Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.13, 0.025, 8, 24]} />
+            <ClayMaterial color={accent} />
+          </mesh>
+        </group>
+      )}
+
+      {hairStyle === 'bob' && (
+        <group>
+          <mesh position={[0, 2.19, 0.25]} scale={[1.1, 0.38, 0.48]}>
+            <sphereGeometry args={[0.2, 24, 16]} />
+            <ClayMaterial color={hair} roughness={1} />
+          </mesh>
+          {[-0.36, 0.36].map((x) => (
+            <mesh key={x} castShadow position={[x, 1.84, -0.04]} scale={[0.55, 1.25, 0.9]}>
+              <sphereGeometry args={[0.16, 20, 16]} />
+              <ClayMaterial color={hair} roughness={1} />
+            </mesh>
+          ))}
+          <mesh castShadow position={[0, 1.86, -0.29]} scale={[1.35, 1.15, 0.65]}>
+            <sphereGeometry args={[0.27, 24, 18]} />
+            <ClayMaterial color={hair} roughness={1} />
+          </mesh>
+        </group>
+      )}
 
       {/* Friendly facial features */}
       {[-0.135, 0.135].map((x) => (
@@ -156,9 +364,9 @@ export function CharacterModel({
         <meshStandardMaterial color="#834E48" roughness={0.9} />
       </mesh>
 
-      {/* Scholar glasses are a real style variant */}
-      {config.style === 'scholar' && (
-        <group position={[0, 1.89, 0.387]}>
+      {/* Style-specific headwear / facial gear */}
+      {style === 'scholar' && (
+        <group position={[0, 1.89, 0.408]}>
           {[-0.135, 0.135].map((x) => (
             <mesh key={x} position={[x, 0, 0]}>
               <torusGeometry args={[0.082, 0.013, 8, 24]} />
@@ -172,21 +380,47 @@ export function CharacterModel({
         </group>
       )}
 
-      {config.style === 'ranger' && (
-        <group position={[0, 1.52, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.29, 0.065, 10, 30]} />
-          <ClayMaterial color={accent} />
+      {style === 'cyber' && (
+        <group>
+          <RoundedBox args={[0.56, 0.14, 0.12]} radius={0.045} smoothness={5} position={[0, 1.89, 0.37]}>
+            <meshStandardMaterial color="#38BDF8" transparent opacity={0.72} roughness={0.2} metalness={0.1} />
+          </RoundedBox>
+          {[-0.43, 0.43].map((x) => (
+            <mesh key={x} position={[x, 1.89, 0.02]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.085, 0.085, 0.07, 18]} />
+              <ClayMaterial color="#24343A" />
+            </mesh>
+          ))}
+          <mesh position={[0.45, 2.03, 0.02]}>
+            <cylinderGeometry args={[0.014, 0.018, 0.24, 10]} />
+            <ClayMaterial color="#74B9FF" roughness={0.4} />
+          </mesh>
         </group>
       )}
 
-      {/* Soft clay explorer hat */}
-      {config.hat && (
-        <group position={[0, 2.25, 0]}>
+      {style === 'creator' && (
+        <group>
+          <mesh position={[0, 1.9, 0]}>
+            <torusGeometry args={[0.44, 0.032, 10, 32, Math.PI]} />
+            <ClayMaterial color="#D96B98" />
+          </mesh>
+          {[-0.44, 0.44].map((x) => (
+            <mesh key={x} castShadow position={[x, 1.86, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.12, 0.12, 0.08, 24]} />
+              <ClayMaterial color="#F7B2BD" />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {/* Soft clay hats */}
+      {hatStyle === 'explorer' && (
+        <group position={[0, 2.23, 0]}>
           <mesh castShadow scale={[1, 0.82, 1]}>
             <sphereGeometry args={[0.37, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
             <ClayMaterial color={accent} roughness={0.98} />
           </mesh>
-          <mesh castShadow position={[0, -0.04, 0.03]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh castShadow position={[0, -0.04, 0.03]}>
             <cylinderGeometry args={[0.49, 0.5, 0.07, 36]} />
             <ClayMaterial color={accent} roughness={0.98} />
           </mesh>
@@ -195,6 +429,47 @@ export function CharacterModel({
             <ClayMaterial color="#C1F283" />
           </mesh>
         </group>
+      )}
+
+      {hatStyle === 'beanie' && (
+        <group position={[0, 2.16, -0.01]}>
+          <mesh castShadow scale={[1.03, 0.92, 1.03]}>
+            <sphereGeometry args={[0.38, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <ClayMaterial color={accent} roughness={0.98} />
+          </mesh>
+          <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.375, 0.055, 12, 36]} />
+            <ClayMaterial color="#FFF4E2" />
+          </mesh>
+          <mesh castShadow position={[0, 0.39, 0]}>
+            <sphereGeometry args={[0.095, 20, 16]} />
+            <ClayMaterial color="#FFF4E2" />
+          </mesh>
+        </group>
+      )}
+
+      {hatStyle === 'cap' && (
+        <group position={[0, 2.17, -0.01]}>
+          <mesh castShadow scale={[1.02, 0.78, 1.02]}>
+            <sphereGeometry args={[0.385, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <ClayMaterial color={accent} roughness={0.96} />
+          </mesh>
+          <mesh castShadow position={[0, 0.01, 0.34]} scale={[1.05, 0.16, 0.88]}>
+            <cylinderGeometry args={[0.29, 0.31, 0.22, 28]} />
+            <ClayMaterial color={accent} roughness={0.96} />
+          </mesh>
+          <mesh position={[0, 0.31, 0]}>
+            <sphereGeometry args={[0.045, 16, 12]} />
+            <ClayMaterial color="#C1F283" />
+          </mesh>
+        </group>
+      )}
+
+      {hatStyle === 'headband' && (
+        <mesh position={[0, 2.11, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.385, 0.042, 12, 36]} />
+          <ClayMaterial color={accent} />
+        </mesh>
       )}
     </group>
   );
