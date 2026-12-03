@@ -66,42 +66,42 @@ export const CharacterModel = memo(function CharacterModel({
       bodyY = Math.abs(Math.sin(walkTime)) * 0.055;
       bodyZ = Math.sin(walkTime * 0.5) * 0.018;
     } else if (activeEmote === 'wave') {
-      rArmZ = -2.35 + Math.sin(t * 7.5) * 0.35;
-      rArmX = 0.22;
-      lArmZ = 0.14;
+      rArmZ = 2.35 + Math.sin(t * 7.5) * 0.35;
+      rArmX = 0.24;
+      lArmZ = -0.16;
       bodyZ = Math.sin(t * 3.8) * 0.045;
     } else if (activeEmote === 'dance') {
       bodyY = Math.abs(Math.sin(t * 6)) * 0.14;
       bodyZ = Math.sin(t * 3) * 0.12;
       bodyYRot = Math.sin(t * 3) * 0.3;
-      lArmX = Math.sin(t * 6) * 0.85;
-      rArmX = -Math.sin(t * 6) * 0.85;
-      lArmZ = 0.45 + Math.cos(t * 6) * 0.25;
-      rArmZ = -0.45 - Math.cos(t * 6) * 0.25;
+      lArmX = Math.sin(t * 6) * 0.75;
+      rArmX = -Math.sin(t * 6) * 0.75;
+      lArmZ = -0.55 - Math.cos(t * 6) * 0.25;
+      rArmZ = 0.55 + Math.cos(t * 6) * 0.25;
       lLegX = Math.sin(t * 6) * 0.35;
       rLegX = -Math.sin(t * 6) * 0.35;
     } else if (activeEmote === 'spin') {
       spinning = true;
       bodyY = Math.abs(Math.sin(t * 5)) * 0.09;
-      lArmZ = 1.15;
-      rArmZ = -1.15;
+      lArmZ = -1.25;
+      rArmZ = 1.25;
       if (body.current) {
         body.current.rotation.y += delta * 5.4;
       }
     } else if (activeEmote === 'cheer') {
       bodyY = Math.abs(Math.sin(t * 7)) * 0.18;
-      lArmZ = 2.45 + Math.sin(t * 7) * 0.22;
-      rArmZ = -2.45 - Math.sin(t * 7) * 0.22;
-      lArmX = 0.2;
-      rArmX = 0.2;
+      lArmZ = -2.45 - Math.sin(t * 7) * 0.22;
+      rArmZ = 2.45 + Math.sin(t * 7) * 0.22;
+      lArmX = 0.22;
+      rArmX = 0.22;
     } else if (activeEmote === 'sit') {
       bodyY = -0.26 + Math.sin(t * 1.8) * 0.015;
       lLegX = -1.25;
       rLegX = -1.25;
       lArmX = -0.35;
       rArmX = -0.35;
-      lArmZ = 0.16;
-      rArmZ = -0.16;
+      lArmZ = -0.18;
+      rArmZ = 0.18;
     }
 
     if (leftLeg.current) leftLeg.current.rotation.x = THREE.MathUtils.damp(leftLeg.current.rotation.x, lLegX, 14, delta);
