@@ -804,7 +804,7 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
       ))}
 
       <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[19.5, 0.2, 19.5]} position={[0, -0.2, 0]} />
+        <CuboidCollider args={[20.5, 1.0, 20.5]} position={[0, -1.0, 0]} />
         <CuboidCollider args={[1.7, 1.5, 1.45]} position={[0, 1.5, -8]} />
         <CylinderCollider args={[0.9, 0.92]} position={[0, 0.9, -4.8]} />
 

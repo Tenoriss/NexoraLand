@@ -126,6 +126,10 @@ const Player = memo(function Player({
     const jumpPressed = Boolean(controller.jump) && !previousJump.current;
     previousJump.current = Boolean(controller.jump);
     let nextYVelocity = velocity.y;
+    if (translation.y < 0.68) {
+      body.setTranslation({ x: translation.x, y: 0.78, z: translation.z }, true);
+      if (nextYVelocity < 0) nextYVelocity = 0;
+    }
     if (enabled && (jumpPressed || keyboardJump.current) && grounded) {
       nextYVelocity = 7.4;
     }
@@ -215,9 +219,10 @@ const Player = memo(function Player({
   return (
     <RigidBody
       ref={rigidBody}
-      position={[spawn[0], 1.2, spawn[1]]}
+      position={[spawn[0], 0.85, spawn[1]]}
       colliders={false}
       lockRotations
+      ccd
       linearDamping={0.2}
       angularDamping={1}
     >
@@ -270,7 +275,7 @@ export const GameScene = memo(function GameScene({
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
       dpr={[1, 1.25]}
-      camera={{ position: [0, 5, 20], fov: 48, near: 0.1, far: 160 }}
+      camera={{ position: [spawn[0], 4.6, spawn[1] + 8], fov: 48, near: 0.1, far: 160 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       className="canvas-container"
     >
@@ -288,7 +293,7 @@ export const GameScene = memo(function GameScene({
         shadow-camera-bottom={-28}
         shadow-camera-far={70}
       />
-      <Physics gravity={[0, -20, 0]} timeStep="vary">
+      <Physics gravity={[0, -20, 0]} timeStep={1 / 60}>
         <Island regionId={regionId} />
         <Player
           config={config}
