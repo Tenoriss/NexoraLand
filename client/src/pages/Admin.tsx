@@ -126,10 +126,15 @@ function Login({ onLogin }: { onLogin: (token: string, username: string) => void
   }
 
   return (
-    <div className="island-grid grid min-h-screen place-items-center px-5 py-10">
+    <div className="island-grid grid min-h-screen place-items-center px-5 py-6">
       <div className="w-full max-w-md">
-        <div className="mb-8 text-center"><Logo /></div>
-        <Panel className="p-7 sm:p-9">
+        <div className="mb-5 flex items-center justify-between">
+          <Logo />
+          <Link to="/" className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-3 py-2 text-xs font-bold text-teal shadow-sm transition hover:bg-white">
+            <ArrowLeft size={14} /> Beranda
+          </Link>
+        </div>
+        <Panel className="p-7 sm:p-8">
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-[1.4rem] bg-teal text-lime shadow-button"><ShieldCheck size={31} /></span>
           <h1 className="font-display mt-5 text-center text-4xl text-teal-dark">Administrasi Pulau</h1>
           <p className="mt-2 text-center text-sm text-teal-dark/50">Masuk dengan akun admin lokal untuk memantau pameran.</p>
