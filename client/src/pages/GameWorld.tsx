@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ClipboardList,
   Copy,
+  Eye,
   Gamepad2,
   Keyboard,
   Loader2,
@@ -32,7 +33,7 @@ import { Badge, Button, Logo, Modal, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
 import { useGame } from '../context/GameContext';
 import { api, Mission, UsbControllerResult, UsbDevice } from '../lib/api';
-import { CameraControl, ControllerInput, emptyInput, GameScene } from '../game/GameScene';
+import { CameraControl, CameraMode, ControllerInput, emptyInput, GameScene } from '../game/GameScene';
 import { INTERACTABLES } from '../game/Island';
 import { MissionDialog } from '../components/MissionDialog';
 import { InventoryModal } from '../components/InventoryModal';
@@ -64,7 +65,7 @@ export default function GameWorld() {
   const regionContent = getRegionContent(regionId);
   const region = typeof location.state?.region === 'string' ? location.state.region : regionContent.name;
   const inputRef = useRef<ControllerInput>({ ...emptyInput });
-  const cameraRef = useRef<CameraControl>({ yaw: 0, pitch: 0.32, distance: 8 });
+  const cameraRef = useRef<CameraControl>({ yaw: 0, pitch: 0.32, distance: 8, mode: 'tpp' });
   const inputEnabled = useRef(true);
   const dragging = useRef(false);
   const lastPointer = useRef({ x: 0, y: 0 });
@@ -73,6 +74,7 @@ export default function GameWorld() {
   const nearestRef = useRef<string | null>(null);
   const announcedRegion = useRef('');
   const [nearest, setNearest] = useState<string | null>(null);
+  const [cameraMode, setCameraMode] = useState<CameraMode>('tpp');
   const [controllerConnected, setControllerConnected] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
   const [missions, setMissions] = useState<Mission[]>([]);
@@ -396,12 +398,22 @@ export default function GameWorld() {
     }
   }
 
+  const toggleCameraMode = useCallback(() => {
+    setCameraMode((current) => {
+      const next: CameraMode = current === 'tpp' ? 'fpp' : 'tpp';
+      cameraRef.current.mode = next;
+      cameraRef.current.pitch = next === 'fpp' ? 0.05 : 0.32;
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     const keyHandler = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       if (event.code === 'KeyI') setInventoryOpen((value) => !value);
       if (event.code === 'KeyM') setJournalOpen((value) => !value);
       if (event.code === 'KeyQ') setPairingOpen((value) => !value);
+      if (event.code === 'KeyV' && !event.repeat) toggleCameraMode();
       if (event.code === 'Escape') {
         setActiveMission(null);
         setInventoryOpen(false);
@@ -411,7 +423,7 @@ export default function GameWorld() {
     };
     window.addEventListener('keydown', keyHandler);
     return () => window.removeEventListener('keydown', keyHandler);
-  }, []);
+  }, [toggleCameraMode]);
 
   const handleNearestChange = useCallback((id: string | null) => {
     nearestRef.current = id;
@@ -442,11 +454,14 @@ export default function GameWorld() {
         const dy = event.clientY - lastPointer.current.y;
         lastPointer.current = { x: event.clientX, y: event.clientY };
         cameraRef.current.yaw -= dx * 0.005;
-        cameraRef.current.pitch = Math.max(-0.1, Math.min(0.85, cameraRef.current.pitch + dy * 0.003));
+        const minPitch = cameraRef.current.mode === 'fpp' ? -0.65 : -0.1;
+        const maxPitch = cameraRef.current.mode === 'fpp' ? 0.72 : 0.85;
+        cameraRef.current.pitch = Math.max(minPitch, Math.min(maxPitch, cameraRef.current.pitch + dy * 0.003));
       }}
       onPointerUp={() => { dragging.current = false; }}
       onPointerCancel={() => { dragging.current = false; }}
       onWheel={(event) => {
+        if (cameraRef.current.mode === 'fpp') return;
         cameraRef.current.distance = Math.max(4.5, Math.min(13, cameraRef.current.distance + event.deltaY * 0.008));
       }}
     >
@@ -491,6 +506,15 @@ export default function GameWorld() {
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              onClick={toggleCameraMode}
+              className={`game-hud-button ${cameraMode === 'fpp' ? '!bg-teal !text-white' : ''}`}
+              title="Ganti kamera FPP / TPP (V)"
+              aria-label={`Mode kamera ${cameraMode.toUpperCase()}`}
+            >
+              <Eye size={19} />
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider">{cameraMode.toUpperCase()}</span>
+            </button>
             <button onClick={() => setJournalOpen(true)} className="game-hud-button" title="Jurnal misi (M)"><ClipboardList size={19} /><span className="hidden lg:inline">Misi</span><span className="rounded-full bg-lime px-1.5 py-0.5 font-mono text-[8px] text-teal-dark">{completedCount}/3</span></button>
             <button onClick={() => setInventoryOpen(true)} className="game-hud-button" title="Inventaris (I)"><Backpack size={19} /><span className="hidden lg:inline">Ransel</span></button>
             <button onClick={() => setPairingOpen(true)} className={`game-hud-button ${controllerConnected ? '!bg-teal !text-white' : ''}`} title="Pasangkan ponsel (Q)">
@@ -498,6 +522,12 @@ export default function GameWorld() {
             </button>
           </div>
         </header>
+
+        {cameraMode === 'fpp' && !modalOpen && (
+          <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <span className="block h-2 w-2 rounded-full border border-teal-dark/70 bg-white/90 shadow-sm" />
+          </div>
+        )}
 
         <aside className="game-mission-sidebar pointer-events-auto absolute left-5 top-24 hidden w-64 md:block">
           <Panel className="bg-white/95 p-4">
@@ -556,8 +586,9 @@ export default function GameWorld() {
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">SPASI</kbd> Lompat</span>
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">SHIFT</kbd> Lari</span>
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">E</kbd> Berinteraksi</span>
+          <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">V</kbd> {cameraMode === 'tpp' ? 'FPP' : 'TPP'}</span>
           <span className="h-4 w-px bg-teal/15" />
-          <span className="text-[9px] text-teal-dark/40">Geser untuk memutar · Gulir untuk zum</span>
+          <span className="text-[9px] text-teal-dark/40">Geser untuk melihat{cameraMode === 'tpp' ? ' · Gulir untuk zum' : ''}</span>
         </div>
 
         <div className="absolute bottom-5 right-5 hidden items-center gap-2 rounded-full bg-white/90 px-3 py-2 font-mono text-[8px] uppercase tracking-wider text-teal-dark/55 shadow-sm xl:flex">

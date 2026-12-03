@@ -15,10 +15,13 @@ export interface ControllerInput {
   interact: boolean;
 }
 
+export type CameraMode = 'tpp' | 'fpp';
+
 export interface CameraControl {
   yaw: number;
   pitch: number;
   distance: number;
+  mode: CameraMode;
 }
 
 const emptyInput: ControllerInput = { x: 0, y: 0, jump: false, run: false, interact: false };
@@ -29,6 +32,7 @@ const _moveDir = new THREE.Vector3();
 const _playerPos = new THREE.Vector3();
 const _camTarget = new THREE.Vector3();
 const _camDesired = new THREE.Vector3();
+const _camLookAt = new THREE.Vector3();
 
 const Player = memo(function Player({
   config,
@@ -141,11 +145,17 @@ const Player = memo(function Player({
 
     body.setLinvel({ x: vx, y: nextYVelocity, z: vz }, true);
 
-    if (_moveDir.lengthSq() > 0.02 && model.current) {
-      const targetRotation = Math.atan2(_moveDir.x, _moveDir.z);
-      const current = model.current.rotation.y;
-      const difference = Math.atan2(Math.sin(targetRotation - current), Math.cos(targetRotation - current));
-      model.current.rotation.y = current + difference * (1 - Math.exp(-14 * delta));
+    const isFpp = cameraRef.current.mode === 'fpp';
+    if (model.current) {
+      model.current.visible = !isFpp;
+      if (isFpp) {
+        model.current.rotation.y = yaw + Math.PI;
+      } else if (_moveDir.lengthSq() > 0.02) {
+        const targetRotation = Math.atan2(_moveDir.x, _moveDir.z);
+        const current = model.current.rotation.y;
+        const difference = Math.atan2(Math.sin(targetRotation - current), Math.cos(targetRotation - current));
+        model.current.rotation.y = current + difference * (1 - Math.exp(-14 * delta));
+      }
     }
 
     const position = body.translation();
@@ -165,16 +175,30 @@ const Player = memo(function Player({
     motionRef.current.moving = _moveDir.lengthSq() > 0.03 && grounded;
     motionRef.current.running = running;
 
-    _camTarget.set(position.x, position.y + 0.8, position.z);
-    smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-16 * delta));
-    const { distance, pitch } = cameraRef.current;
-    _camDesired.set(
-      smoothedTarget.current.x + Math.sin(yaw) * distance,
-      Math.max(1.4, smoothedTarget.current.y + 1.2 + pitch * distance),
-      smoothedTarget.current.z + Math.cos(yaw) * distance,
-    );
-    camera.position.lerp(_camDesired, 1 - Math.exp(-12 * delta));
-    camera.lookAt(smoothedTarget.current);
+    if (isFpp) {
+      _camTarget.set(position.x, position.y + 1.12, position.z);
+      smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-26 * delta));
+      camera.position.copy(smoothedTarget.current);
+      const pitch = THREE.MathUtils.clamp(cameraRef.current.pitch, -0.65, 0.72);
+      const cosPitch = Math.cos(pitch);
+      _camLookAt.set(
+        smoothedTarget.current.x - Math.sin(yaw) * cosPitch * 6,
+        smoothedTarget.current.y - Math.sin(pitch) * 6,
+        smoothedTarget.current.z - Math.cos(yaw) * cosPitch * 6,
+      );
+      camera.lookAt(_camLookAt);
+    } else {
+      _camTarget.set(position.x, position.y + 0.8, position.z);
+      smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-16 * delta));
+      const { distance, pitch } = cameraRef.current;
+      _camDesired.set(
+        smoothedTarget.current.x + Math.sin(yaw) * distance,
+        Math.max(1.4, smoothedTarget.current.y + 1.2 + pitch * distance),
+        smoothedTarget.current.z + Math.cos(yaw) * distance,
+      );
+      camera.position.lerp(_camDesired, 1 - Math.exp(-12 * delta));
+      camera.lookAt(smoothedTarget.current);
+    }
   });
 
   return (
