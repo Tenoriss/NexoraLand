@@ -89,6 +89,7 @@ const DEVELOPER_PROJECTS = [
   { name: 'Kios Mama', desc: 'Platform web untuk pengelolaan operasional bisnis toko.' },
   { name: 'Code Quest Kids', desc: 'Platform belajar pemrograman interaktif untuk anak-anak.' },
   { name: 'Scoody (STIKOM Code of Design)', desc: 'Platform informasi kampus dengan pendekatan UI/UX modern.' },
+  { name: 'KARSA – Karitas Sahabat Belajar', desc: 'Aplikasi belajar interaktif SD Karitas untuk latihan soal dan tugas di luar kelas.' },
   { name: 'NevoraIsland (NEXORA: Smart Island)', desc: 'Game edukasi 3D interaktif berbasis web dengan 8 bioma pulau dan kontroler ponsel real-time.' },
 ];
 
@@ -219,7 +220,7 @@ function DeveloperProfileSection() {
                     key={project.name}
                     className={`rounded-xl border px-3 py-2.5 shadow-sm transition ${
                       index === DEVELOPER_PROJECTS.length - 1
-                        ? 'border-teal/25 bg-lime/25 sm:col-span-2'
+                        ? 'border-teal/25 bg-lime/25'
                         : 'border-teal/10 bg-white hover:border-teal/30'
                     }`}
                   >
