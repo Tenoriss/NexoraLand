@@ -77,10 +77,18 @@ const DEVELOPER_STACK = [
 ];
 
 const DEVELOPER_PROJECTS = [
-  { name: 'Synapse AI Studio', desc: 'AI-focused application project.' },
-  { name: 'Kios Mama', desc: 'Local-first store management application.' },
-  { name: 'AxonAI', desc: 'AI-Assistant.' },
-  { name: 'SCOD', desc: 'Campus digital project.' },
+  { name: 'Absensi Mahasiswa Informasi B', desc: 'Sistem absensi digital pencatatan & pantauan kehadiran mahasiswa.' },
+  { name: 'Agrinusa', desc: 'Solusi digital pengelolaan informasi sektor agribisnis.' },
+  { name: 'NirvaUMKM', desc: 'Platform digital promosi produk dan perluasan pasar UMKM.' },
+  { name: 'FaceSmart Attendance', desc: 'Absensi cerdas otomatis berbasis pengenalan wajah.' },
+  { name: 'POS Sistem Kasir', desc: 'Aplikasi Point of Sale digital untuk transaksi & produk kasir.' },
+  { name: 'Web Evaluasi Design UI/UX', desc: 'Platform analisis kualitas antarmuka dan pengalaman pengguna web.' },
+  { name: 'Mamyukk', desc: 'Rekomendasi kuliner berbasis lokasi interaktif untuk mahasiswa.' },
+  { name: 'AxonAI', desc: 'Konsep asisten akademik berbasis AI pendukung aktivitas kuliah.' },
+  { name: 'Synapse AI Studio', desc: 'Eksplorasi platform AI modern untuk interaksi cerdas.' },
+  { name: 'Kios Mama', desc: 'Platform web untuk pengelolaan operasional bisnis toko.' },
+  { name: 'Code Quest Kids', desc: 'Platform belajar pemrograman interaktif untuk anak-anak.' },
+  { name: 'Scoody (STIKOM Code of Design)', desc: 'Platform informasi kampus dengan pendekatan UI/UX modern.' },
 ];
 
 function DeveloperProfileSection() {
@@ -204,14 +212,17 @@ function DeveloperProfileSection() {
                 </div>
               </div>
 
-              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                {DEVELOPER_PROJECTS.map((project) => (
+              <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+                {DEVELOPER_PROJECTS.map((project, index) => (
                   <div
                     key={project.name}
-                    className="rounded-2xl border border-teal/10 bg-white p-3.5 shadow-sm transition hover:border-teal/30"
+                    className="rounded-xl border border-teal/10 bg-white px-3 py-2.5 shadow-sm transition hover:border-teal/30"
                   >
-                    <p className="text-xs font-extrabold text-teal-dark">{project.name}</p>
-                    <p className="mt-1 text-[11px] leading-4 text-teal-dark/60">{project.desc}</p>
+                    <p className="text-[11px] font-extrabold leading-snug text-teal-dark">
+                      <span className="mr-1 font-mono text-[9px] text-teal">{String(index + 1).padStart(2, '0')}.</span>
+                      {project.name}
+                    </p>
+                    <p className="mt-0.5 text-[10px] leading-3.5 text-teal-dark/60">{project.desc}</p>
                   </div>
                 ))}
               </div>
