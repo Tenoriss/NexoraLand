@@ -89,6 +89,7 @@ const DEVELOPER_PROJECTS = [
   { name: 'Kios Mama', desc: 'Platform web untuk pengelolaan operasional bisnis toko.' },
   { name: 'Code Quest Kids', desc: 'Platform belajar pemrograman interaktif untuk anak-anak.' },
   { name: 'Scoody (STIKOM Code of Design)', desc: 'Platform informasi kampus dengan pendekatan UI/UX modern.' },
+  { name: 'NevoraIsland (NEXORA: Smart Island)', desc: 'Game edukasi 3D interaktif berbasis web dengan 8 bioma pulau dan kontroler ponsel real-time.' },
 ];
 
 function DeveloperProfileSection() {
@@ -216,7 +217,11 @@ function DeveloperProfileSection() {
                 {DEVELOPER_PROJECTS.map((project, index) => (
                   <div
                     key={project.name}
-                    className="rounded-xl border border-teal/10 bg-white px-3 py-2.5 shadow-sm transition hover:border-teal/30"
+                    className={`rounded-xl border px-3 py-2.5 shadow-sm transition ${
+                      index === DEVELOPER_PROJECTS.length - 1
+                        ? 'border-teal/25 bg-lime/25 sm:col-span-2'
+                        : 'border-teal/10 bg-white hover:border-teal/30'
+                    }`}
                   >
                     <p className="text-[11px] font-extrabold leading-snug text-teal-dark">
                       <span className="mr-1 font-mono text-[9px] text-teal">{String(index + 1).padStart(2, '0')}.</span>

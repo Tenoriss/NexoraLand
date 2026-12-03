@@ -4,10 +4,10 @@ NEXORA is a browser-based 3D educational adventure for a university exhibition. 
 
 ## What is included
 
-- **NEXORA World** — animated splash/loading screen, player name and school-origin onboarding, functional claymorphism Character Studio, a full-screen world map with eight destinations, 3D island, third-person camera, keyboard controls, and smartphone controls.
-- **NEXORA Controller** — two connection methods: **Wi-Fi/QR** and **USB cable** (Android through ADB reverse; iPhone through Personal Hotspot over USB), with landscape touch joystick, jump, hold-to-run, interact, connection feedback, and reconnection.
-- **NEXORA Admin** — local hashed-password authentication, real statistics, activity chart, score distribution, players, sessions, mission management, activity logs, player details, and leaderboard.
-- **Three educational missions** — Data Explorer, Input–Process–Output, and a five-question Cyber Guardian quiz.
+- **NEXORA World** — animated splash/loading screen, player name & school-origin onboarding with opt-in **Ingat saya** persistence and **Profile Menu** (`ProfileMenu`), Developer Profile showcase (including tech stack, 13 selected projects, GitHub, and scannable Instagram QR), claymorphism **Character Studio** (`Laki-laki` / `Perempuan` options, 6 styles, 7 hairstyles including `Ponytail` & `Pigtails`, 5 hat choices, and custom colors), a full-screen 16:10 world map with 8 distinct destinations, lightweight procedural 3D islands with unique layouts/architectures/colliders, **TPP / FPP** camera toggle (`V`), clickable **`2x` / `4x` / `8x` zoom presets**, auto-follow steering camera, 5 procedural character emotes/dances (`B`), and keyboard + smartphone controls.
+- **NEXORA Controller** — two connection methods: **Wi-Fi/QR** and **USB cable** (Android through ADB reverse; iPhone through Personal Hotspot over USB), with landscape touch joystick, jump, hold-to-run, interact, **`OKE` / `Batal` / `Exit`** remote screen-menu buttons (`controller:ui`), connection feedback, and reconnection.
+- **NEXORA Admin** — local hashed-password authentication with persistent SQLite `admin_sessions` (surviving server restarts), real statistics, activity chart, score distribution, players, sessions, mission management, activity logs, player details, and leaderboard.
+- **Three educational missions** — Data Explorer, Input–Process–Output, and a five-question Cyber Guardian quiz, plus per-biome regional discovery quizzes.
 - **Persistent inventory** — Gear, Consumables, and Relics; equip/store and consumable actions are saved.
 - **Local-first infrastructure** — Express, Socket.IO, better-sqlite3, and no cloud service or internet dependency for gameplay.
 
@@ -55,7 +55,7 @@ This starts:
 
 The game map and 3D play are landscape-first. Portrait phones and tablets show a rotate-device prompt on those screens; supported browsers can also try fullscreen landscape from the prompt.
 
-Map destinations: **Caldera Citadel, Candy Cane Isle, Violet Spore Grove, Palm Cove Hut, Mossy Ruins, Sunstone Highlands, Emerald Savannah, and Ruby Crystal Caves**. Each destination has its own visual palette, landmark, spawn point, educational facts, and quiz. The player-facing interface and server messages are in Bahasa Indonesia; destination names remain proper nouns.
+Map destinations: **Caldera Citadel, Candy Cane Isle, Violet Spore Grove, Palm Cove Hut, Mossy Ruins, Sunstone Highlands, Emerald Savannah, and Ruby Crystal Caves**. Each destination has its own visual palette, InfoCenter architecture, path network, biome props, solid Rapier primitive colliders, spawn point, educational discovery, and quiz. The player-facing interface and server messages are in Bahasa Indonesia; destination names remain proper nouns.
 
 The SQLite schema, mission seeds, starter items, and local admin account are initialized automatically when the backend starts. The database is created at:
 
@@ -93,7 +93,7 @@ To reset an existing local admin password:
 ADMIN_USERNAME=admin ADMIN_PASSWORD='new-password' npm run admin:init
 ```
 
-Passwords are hashed with bcrypt. Admin API tokens expire after 12 hours. The frontend never contains the admin password.
+Passwords are hashed with bcrypt. Admin API tokens are stored in SQLite (`admin_sessions`) and expire after 12 hours. The frontend never contains the admin password.
 
 ## Phone controller setup (important)
 
@@ -186,12 +186,15 @@ Only do this on a trusted exhibition/local network. If your venue Wi-Fi uses cli
 
 | Input | Action |
 | --- | --- |
-| W / A / S / D | Move relative to camera |
-| Mouse drag | Rotate third-person camera |
-| Mouse wheel | Zoom camera |
+| W / A / S / D | Move relative to camera (camera auto-follows left/right turns) |
+| Mouse drag / Arrow keys | Manually rotate & tilt camera |
+| HUD `2x` / `4x` / `8x` or wheel | Set camera zoom preset (TPP/FPP) or scroll distance (TPP) |
+| V | Toggle `TPP` / `FPP` camera mode |
+| R | Reset camera angle & zoom |
 | Space | Jump |
 | Shift | Run |
-| E | Interact with nearby mission object |
+| E | Interact with nearby mission / discovery object |
+| B or click character | Open/close Emote & Dance picker |
 | I | Open/close Explorer Satchel |
 | M | Open/close Mission Journal |
 | Q | Open/close phone pairing |
@@ -200,13 +203,14 @@ Only do this on a trusted exhibition/local network. If your venue Wi-Fi uses cli
 ### Smartphone (landscape)
 
 - Rotate the phone sideways; a rotate-device prompt appears while the game/controller is in portrait.
-- Left analog joystick: movement
+- Left analog joystick: movement (desktop camera smoothly follows left/right steering)
+- **Menu Layar (`OKE` / `Batal` / `Exit`)**: confirm/advance dialogs, retry/cancel, or close overlays on the laptop screen without touching the mouse
 - **Jump:** tap
 - **Run:** hold
 - **Interact:** tap near a mission object
 - Rotate/fullscreen buttons: reconnect and display options
 
-The controller sends compact input state at approximately 30 Hz. Movement frames stay in memory and are not written to SQLite.
+The controller sends compact input state at approximately 30 Hz (movement frames stay in memory and are not written to SQLite) and reliable `controller:ui` events for dialog actions.
 
 ## Educational mission flow
 
@@ -224,6 +228,7 @@ Mission rewards are granted once. Replaying a mission can update its best score 
 Tables:
 
 - `admins`
+- `admin_sessions`
 - `players`
 - `game_sessions`
 - `missions`
@@ -273,13 +278,13 @@ npm test
 
 ### Verification performed in this workspace
 
-- `npm run build` — passed after the splash/onboarding/landscape updates
-- `npm test` — 13/13 checks passed, including session-validated USB pairing, simulated `adb reverse` calls, and iPhone USB interface classification
-- Backend health and frontend HTTP checks for `/`, `/map`, and `/controller` — passed
-- Socket.IO desktop/controller pairing and input forwarding — passed
+- `npm run build` (`tsc --noEmit && vite build`) — passed across all frontend routes, 3D scenes, and static assets (`client/public/instagram-qr.png`, `client/public/assets/nexora-world-map.png`)
+- `npm test` — 13/13 checks passed, including desktop/controller `controller:input` and `controller:ui` forwarding, session-validated USB pairing, simulated `adb reverse` calls, and iPhone USB interface classification
+- Backend health (`/api/health`) and frontend HTTP checks — passed
+- Socket.IO desktop/controller pairing, input forwarding, and UI action forwarding — passed
 - Mission completion persistence and duplicate-reward protection — passed
 - Inventory persistence — passed
-- Admin login, dashboard, and leaderboard — passed
+- Admin login (with persistent `admin_sessions`), dashboard, and leaderboard — passed
 
 A physical smartphone/browser rendering test could not be performed inside the sandbox. The landscape overlay, onboarding sequence, and USB dialog were verified through TypeScript/production builds and route smoke checks. Android USB tests use a simulated `adb` executable to verify the real endpoint, session validation, selected device, loopback controller URL, and exact `adb reverse` arguments. iPhone tests verify USB-interface classification and network API output. They do **not** prove that a physical phone accepted a Trust/RSA prompt, exposed a hotspot address, or rendered the controller. Verify the chosen connection method on the actual exhibition laptop, cable/Wi-Fi, and phone before the demonstration.
 
@@ -314,11 +319,11 @@ client/
     lib/              Typed API client
 server/
   database/           SQLite schema, initialization, seeds
-  middleware/         Admin token authentication
+  middleware/         Persistent SQLite admin token authentication
   routes/             REST API
-  socket/             Session rooms and realtime input relay
-  tests/              Integration test
-  utils/              LAN address detection
+  socket/             Session rooms, realtime input & UI action relay
+  tests/              Integration tests (exhibition flow + USB controller)
+  utils/              LAN address detection & USB/ADB helpers
 shared design tokens  Tailwind config and global styles
 ```
 
