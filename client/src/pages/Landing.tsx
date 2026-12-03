@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Check, Code2, ExternalLink, Gamepad2, Github, GraduationCap, Rocket, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, Check, Code2, ExternalLink, Gamepad2, Github, GraduationCap, Instagram, Rocket, Sparkles, UserRound } from 'lucide-react';
 import { Badge, Button, Logo, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
 import { getRememberedProfile, useGame } from '../context/GameContext';
@@ -151,14 +151,43 @@ function DeveloperProfileSection() {
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href="https://github.com/Tenoriss"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-teal-dark px-4 py-2.5 text-xs font-bold text-white shadow-soft transition hover:bg-teal"
+                >
+                  <Github size={15} /> GitHub @Tenoriss <ExternalLink size={12} className="opacity-70" />
+                </a>
+                <a
+                  href="https://www.instagram.com/atennnnnnanakbaik/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] px-4 py-2.5 text-xs font-bold text-white shadow-soft transition hover:brightness-110"
+                >
+                  <Instagram size={15} /> @atennnnnnanakbaik <ExternalLink size={12} className="opacity-80" />
+                </a>
+              </div>
+
               <a
-                href="https://github.com/Tenoriss"
+                href="https://www.instagram.com/atennnnnnanakbaik/"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-dark px-4 py-2.5 text-xs font-bold text-white shadow-soft transition hover:bg-teal"
+                className="flex items-center gap-2.5 rounded-2xl border border-teal/15 bg-white p-2 pr-3.5 shadow-sm transition hover:border-teal/35"
+                title="Scan atau klik QR Instagram @atennnnnnanakbaik"
               >
-                <Github size={15} /> GitHub @Tenoriss <ExternalLink size={12} className="opacity-70" />
+                <img
+                  src="/instagram-qr.png"
+                  alt="QR Instagram @atennnnnnanakbaik"
+                  className="h-16 w-16 shrink-0 rounded-xl bg-white object-contain"
+                />
+                <div className="text-left">
+                  <p className="font-mono text-[8px] font-bold uppercase tracking-widest text-teal">Scan QR IG</p>
+                  <p className="mt-0.5 text-[11px] font-bold text-teal-dark">@atennnnnnanakbaik</p>
+                  <p className="text-[10px] text-teal-dark/55">Follow di Instagram</p>
+                </div>
               </a>
             </div>
           </div>
