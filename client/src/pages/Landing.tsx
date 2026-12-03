@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Check, Gamepad2, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, Check, Code2, ExternalLink, Gamepad2, Github, GraduationCap, Rocket, Sparkles, UserRound } from 'lucide-react';
 import { Badge, Button, Logo, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
 import { getRememberedProfile, useGame } from '../context/GameContext';
@@ -65,6 +65,139 @@ function IslandArt() {
   );
 }
 
+const DEVELOPER_STACK = [
+  'JavaScript',
+  'TypeScript',
+  'Python',
+  'React',
+  'Flutter',
+  'FastAPI',
+  'Tailwind',
+  'Figma',
+];
+
+const DEVELOPER_PROJECTS = [
+  { name: 'Synapse AI Studio', desc: 'AI-focused application project.' },
+  { name: 'Kios Mama', desc: 'Local-first store management application.' },
+  { name: 'AxonAI', desc: 'AI-Assistant.' },
+  { name: 'SCOD', desc: 'Campus digital project.' },
+];
+
+function DeveloperProfileSection() {
+  const [avatarError, setAvatarError] = useState(false);
+
+  return (
+    <section className="mx-auto max-w-7xl px-5 pb-14 pt-2 sm:px-8">
+      <Panel className="overflow-hidden border border-teal/10 bg-white/90 p-6 sm:p-8">
+        <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr]">
+          <div>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-[1.4rem] border-2 border-teal/15 bg-teal-dark shadow-soft">
+                {!avatarError ? (
+                  <img
+                    src="https://github.com/Tenoriss.png"
+                    alt="Foto profil Aten (SleepyDev)"
+                    className="h-full w-full object-cover"
+                    onError={() => setAvatarError(true)}
+                  />
+                ) : (
+                  <div className="grid h-full w-full place-items-center font-display text-3xl text-lime">
+                    A
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge>Profil Developer</Badge>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-lime/45 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-wider text-teal-dark">
+                    SleepyDev · @Tenoriss
+                  </span>
+                </div>
+                <h2 className="font-display mt-2 text-3xl leading-none text-teal-dark sm:text-4xl">
+                  Hey, I&apos;m Aten! 👋
+                </h2>
+                <p className="mt-1.5 text-xs font-semibold text-teal">
+                  Information Systems Student · Aspiring Software Engineer · AI Enthusiast · Game Developer
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-4 rounded-2xl border border-teal/10 bg-[#F7FAFA] px-4 py-3 text-xs italic text-teal-dark/75">
+              &ldquo;Building things, breaking things, learning how to fix them.&rdquo;
+            </p>
+
+            <ul className="mt-4 space-y-2 text-xs leading-5 text-teal-dark/75 sm:text-sm">
+              <li className="flex items-start gap-2.5">
+                <GraduationCap size={16} className="mt-0.5 shrink-0 text-teal" />
+                <span>Information Systems student at <strong className="text-teal-dark">STIKOM Yos Sudarso Purwokerto</strong>.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Code2 size={16} className="mt-0.5 shrink-0 text-teal" />
+                <span>Interested in <strong className="text-teal-dark">Web Development, Mobile Apps, UI/UX, and AI</strong> — exploring Python, React, Flutter, and backend development.</span>
+              </li>
+            </ul>
+
+            <div className="mt-5">
+              <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-[.2em] text-teal/80">Tech Stack</p>
+              <div className="flex flex-wrap gap-1.5">
+                {DEVELOPER_STACK.map((tech) => (
+                  <span
+                    key={tech}
+                    className="rounded-xl border border-teal/15 bg-teal-mist/55 px-2.5 py-1 font-mono text-[10px] font-semibold text-teal-dark"
+                  >
+                    {tech}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <a
+                href="https://github.com/Tenoriss"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-teal-dark px-4 py-2.5 text-xs font-bold text-white shadow-soft transition hover:bg-teal"
+              >
+                <Github size={15} /> GitHub @Tenoriss <ExternalLink size={12} className="opacity-70" />
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-[1.5rem] border border-teal/10 bg-[#F7FAFA] p-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-lime text-teal-dark">
+                  <Rocket size={16} />
+                </span>
+                <div>
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-teal">Selected Projects</p>
+                  <p className="text-xs font-bold text-teal-dark">Karya & Eksperimen Pilihan</p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                {DEVELOPER_PROJECTS.map((project) => (
+                  <div
+                    key={project.name}
+                    className="rounded-2xl border border-teal/10 bg-white p-3.5 shadow-sm transition hover:border-teal/30"
+                  >
+                    <p className="text-xs font-extrabold text-teal-dark">{project.name}</p>
+                    <p className="mt-1 text-[11px] leading-4 text-teal-dark/60">{project.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <p className="mt-4 border-t border-teal/10 pt-3 font-mono text-[9px] uppercase tracking-[.16em] text-teal-dark/45">
+              Dibuat dengan semangat eksplorasi untuk pameran NEXORA: Smart Island
+            </p>
+          </div>
+        </div>
+      </Panel>
+    </section>
+  );
+}
+
 function RegistrationScreen() {
   const { player, rememberMe, register } = useGame();
   const [playerName, setPlayerName] = useState(() => getRememberedProfile().playerName);
@@ -97,7 +230,7 @@ function RegistrationScreen() {
   }
 
   return (
-    <div className="island-grid min-h-screen overflow-hidden">
+    <div className="island-grid min-h-screen overflow-x-hidden">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Logo />
         <div className="flex items-center gap-3">
@@ -224,6 +357,8 @@ function RegistrationScreen() {
           </Panel>
         </motion.div>
       </main>
+
+      <DeveloperProfileSection />
     </div>
   );
 }
