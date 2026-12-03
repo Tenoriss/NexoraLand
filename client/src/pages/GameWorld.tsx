@@ -14,13 +14,17 @@ import {
   Copy,
   Eye,
   Gamepad2,
+  Hand,
   Keyboard,
   Loader2,
   Map,
+  Music,
   QrCode,
   Radio,
   RefreshCw,
   Smartphone,
+  Smile,
+  Sparkles,
   Terminal,
   Trophy,
   Usb,
@@ -34,6 +38,7 @@ import { useToast } from '../components/ui';
 import { useGame } from '../context/GameContext';
 import { api, Mission, UsbControllerResult, UsbDevice } from '../lib/api';
 import { CameraControl, CameraMode, ControllerInput, emptyInput, GameScene } from '../game/GameScene';
+import { EmoteId } from '../game/CharacterModel';
 import { INTERACTABLES } from '../game/Island';
 import { MissionDialog } from '../components/MissionDialog';
 import { InventoryModal } from '../components/InventoryModal';
@@ -53,20 +58,50 @@ const missionHints: Record<string, string> = {
   'cyber-guardian': 'Masuk ke Zona Siber',
 };
 
+const REGION_SPAWNS: Record<string, [number, number]> = {
+  caldera: [-11, -7],
+  candy: [11, -6],
+  violet: [-11, 1],
+  palm: [9, 11],
+  mossy: [-12.5, 8.2],
+  sunstone: [0, -12],
+  savannah: [-9, 11],
+  ruby: [7, 12],
+};
+
+const EMOTES: { id: EmoteId; label: string; icon: typeof Hand }[] = [
+  { id: 'wave', label: 'Melambai', icon: Hand },
+  { id: 'dance', label: 'Joget Pulau', icon: Music },
+  { id: 'spin', label: 'Putar Ceria', icon: RefreshCw },
+  { id: 'cheer', label: 'Sorak', icon: Sparkles },
+  { id: 'sit', label: 'Santai', icon: Smile },
+];
+
 export default function GameWorld() {
   const { player, session, ensureSession, renewSession, setPlayer } = useGame();
   const location = useLocation();
   const navigate = useNavigate();
   const { notify } = useToast();
+  const regionId = useMemo(() => {
+    const fromState = typeof location.state?.regionId === 'string' ? location.state.regionId : '';
+    const fromQuery = new URLSearchParams(location.search).get('region') || '';
+    const fromStorage = sessionStorage.getItem('nexora_active_region') || '';
+    return fromState || fromQuery || fromStorage || 'caldera';
+  }, [location.search, location.state?.regionId]);
+
+  useEffect(() => {
+    sessionStorage.setItem('nexora_active_region', regionId);
+  }, [regionId]);
+
   const spawn = useMemo(
-    () => (location.state?.spawn || [0, 13]) as [number, number],
-    [location.state?.spawn],
+    () => (location.state?.spawn || REGION_SPAWNS[regionId] || [0, 13]) as [number, number],
+    [location.state?.spawn, regionId],
   );
-  const regionId = typeof location.state?.regionId === 'string' ? location.state.regionId : 'caldera';
   const regionContent = getRegionContent(regionId);
   const region = typeof location.state?.region === 'string' ? location.state.region : regionContent.name;
   const inputRef = useRef<ControllerInput>({ ...emptyInput });
   const cameraRef = useRef<CameraControl>({ yaw: 0, pitch: 0.32, distance: 8, mode: 'tpp' });
+  const emoteRef = useRef<{ name: EmoteId | null; startedAt: number }>({ name: null, startedAt: 0 });
   const inputEnabled = useRef(true);
   const dragging = useRef(false);
   const lastPointer = useRef({ x: 0, y: 0 });
@@ -76,6 +111,8 @@ export default function GameWorld() {
   const announcedRegion = useRef('');
   const [nearest, setNearest] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>('tpp');
+  const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
+  const [activeEmote, setActiveEmote] = useState<EmoteId | null>(null);
   const [controllerConnected, setControllerConnected] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
   const [missions, setMissions] = useState<Mission[]>([]);
@@ -408,18 +445,45 @@ export default function GameWorld() {
     });
   }, []);
 
+  const triggerEmote = useCallback((id: EmoteId | null) => {
+    if (!id || emoteRef.current.name === id) {
+      emoteRef.current = { name: null, startedAt: 0 };
+      setActiveEmote(null);
+      setEmoteMenuOpen(false);
+      return;
+    }
+    if (cameraRef.current.mode === 'fpp') {
+      cameraRef.current.mode = 'tpp';
+      cameraRef.current.pitch = 0.32;
+      setCameraMode('tpp');
+    }
+    emoteRef.current = { name: id, startedAt: performance.now() / 1000 };
+    setActiveEmote(id);
+    setEmoteMenuOpen(false);
+  }, []);
+
+  const handleEmoteStop = useCallback(() => {
+    setActiveEmote(null);
+  }, []);
+
+  const toggleEmoteMenu = useCallback(() => {
+    setEmoteMenuOpen((value) => !value);
+  }, []);
+
   useEffect(() => {
     const keyHandler = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       if (event.code === 'KeyI') setInventoryOpen((value) => !value);
       if (event.code === 'KeyM') setJournalOpen((value) => !value);
       if (event.code === 'KeyQ') setPairingOpen((value) => !value);
+      if (event.code === 'KeyB' && !event.repeat) setEmoteMenuOpen((value) => !value);
       if (event.code === 'KeyV' && !event.repeat) toggleCameraMode();
       if (event.code === 'Escape') {
         setActiveMission(null);
         setInventoryOpen(false);
         setJournalOpen(false);
         setPairingOpen(false);
+        setEmoteMenuOpen(false);
       }
     };
     window.addEventListener('keydown', keyHandler);
@@ -468,11 +532,15 @@ export default function GameWorld() {
     >
       <GameErrorBoundary>
         <GameScene
+          key={regionId}
           config={player!.character_config}
           spawn={spawn}
           inputRef={inputRef}
           cameraRef={cameraRef}
           inputRefEnabled={inputEnabled}
+          emoteRef={emoteRef}
+          onEmoteStop={handleEmoteStop}
+          onCharacterClick={toggleEmoteMenu}
           onPosition={noopPosition}
           onNearest={handleNearestChange}
           onInteract={handleInteract}
@@ -588,13 +656,60 @@ export default function GameWorld() {
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">SPASI</kbd> Lompat</span>
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">SHIFT</kbd> Lari</span>
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">E</kbd> Berinteraksi</span>
+          <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">B</kbd> Emote</span>
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">V</kbd> {cameraMode === 'tpp' ? 'FPP' : 'TPP'}</span>
           <span className="h-4 w-px bg-teal/15" />
           <span className="text-[9px] text-teal-dark/40">Geser untuk melihat{cameraMode === 'tpp' ? ' · Gulir untuk zum' : ''}</span>
         </div>
 
-        <div className="absolute bottom-5 right-5 hidden items-center gap-2 rounded-full bg-white/90 px-3 py-2 font-mono text-[8px] uppercase tracking-wider text-teal-dark/55 shadow-sm xl:flex">
-          <Volume2 size={12} /> Paling seru dengan suara aktif
+        <div className="pointer-events-auto absolute bottom-5 right-5 z-20 flex flex-col items-end gap-2">
+          {emoteMenuOpen && !modalOpen && (
+            <div className="w-48 rounded-2xl border border-teal/15 bg-white p-2 shadow-xl">
+              <p className="px-2 pb-1.5 font-mono text-[8px] font-bold uppercase tracking-widest text-teal-dark/45">
+                Pilih Emote / Dance
+              </p>
+              <div className="space-y-1">
+                {EMOTES.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeEmote === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => triggerEmote(item.id)}
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-bold transition ${active ? 'bg-teal text-white' : 'text-teal-dark hover:bg-teal-mist/70'}`}
+                    >
+                      <Icon size={14} className={active ? 'text-lime' : 'text-teal'} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+                {activeEmote && (
+                  <button
+                    type="button"
+                    onClick={() => triggerEmote(null)}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-[11px] font-bold text-red-600 hover:bg-red-50"
+                  >
+                    <X size={13} /> Hentikan emote
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEmoteMenuOpen((value) => !value)}
+              className={`flex items-center gap-2 rounded-2xl border border-teal/15 px-3.5 py-2.5 text-xs font-bold shadow-soft transition ${activeEmote ? 'bg-teal text-white' : 'bg-white/95 text-teal-dark hover:bg-white'}`}
+              title="Pilih Emote / Dance (B)"
+            >
+              <Smile size={16} className={activeEmote ? 'text-lime' : 'text-teal'} />
+              <span>{activeEmote ? EMOTES.find((e) => e.id === activeEmote)?.label : 'Emote'}</span>
+            </button>
+            <div className="hidden items-center gap-2 rounded-full bg-white/90 px-3 py-2 font-mono text-[8px] uppercase tracking-wider text-teal-dark/55 shadow-sm xl:flex">
+              <Volume2 size={12} /> Suara aktif
+            </div>
+          </div>
         </div>
       </div>
 

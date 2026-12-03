@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Physics, RigidBody, CapsuleCollider, RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { CharacterConfig } from '../lib/api';
-import { CharacterModel } from './CharacterModel';
+import { CharacterModel, EmoteId } from './CharacterModel';
 import { Island, nearestInteractable } from './Island';
 import { getRegionContent } from './regions';
 
@@ -40,6 +40,9 @@ const Player = memo(function Player({
   inputRef,
   cameraRef,
   inputRefEnabled,
+  emoteRef,
+  onEmoteStop,
+  onCharacterClick,
   onPosition,
   onNearest,
   onInteract,
@@ -50,6 +53,9 @@ const Player = memo(function Player({
   inputRef: MutableRefObject<ControllerInput>;
   cameraRef: MutableRefObject<CameraControl>;
   inputRefEnabled: MutableRefObject<boolean>;
+  emoteRef: MutableRefObject<{ name: EmoteId | null; startedAt: number }>;
+  onEmoteStop?: () => void;
+  onCharacterClick?: () => void;
   onPosition: (position: THREE.Vector3) => void;
   onNearest: (id: string | null) => void;
   onInteract: () => void;
@@ -175,6 +181,11 @@ const Player = memo(function Player({
     motionRef.current.moving = _moveDir.lengthSq() > 0.03 && grounded;
     motionRef.current.running = running;
 
+    if ((_moveDir.lengthSq() > 0.05 || !grounded) && emoteRef.current.name) {
+      emoteRef.current.name = null;
+      onEmoteStop?.();
+    }
+
     if (isFpp) {
       _camTarget.set(position.x, position.y + 1.12, position.z);
       smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-26 * delta));
@@ -211,8 +222,17 @@ const Player = memo(function Player({
       angularDamping={1}
     >
       <CapsuleCollider args={[0.4, 0.34]} />
-      <group ref={model} position={[0, -0.74, 0]}>
-        <CharacterModel config={config} motionRef={motionRef} />
+      <group
+        ref={model}
+        position={[0, -0.74, 0]}
+        onClick={(event) => {
+          if (event.delta <= 6 && onCharacterClick) {
+            event.stopPropagation();
+            onCharacterClick();
+          }
+        }}
+      >
+        <CharacterModel config={config} motionRef={motionRef} emoteRef={emoteRef} />
       </group>
     </RigidBody>
   );
@@ -224,6 +244,9 @@ export const GameScene = memo(function GameScene({
   inputRef,
   cameraRef,
   inputRefEnabled,
+  emoteRef,
+  onEmoteStop,
+  onCharacterClick,
   onPosition,
   onNearest,
   onInteract,
@@ -234,6 +257,9 @@ export const GameScene = memo(function GameScene({
   inputRef: MutableRefObject<ControllerInput>;
   cameraRef: MutableRefObject<CameraControl>;
   inputRefEnabled: MutableRefObject<boolean>;
+  emoteRef: MutableRefObject<{ name: EmoteId | null; startedAt: number }>;
+  onEmoteStop?: () => void;
+  onCharacterClick?: () => void;
   onPosition: (position: THREE.Vector3) => void;
   onNearest: (id: string | null) => void;
   onInteract: () => void;
@@ -270,6 +296,9 @@ export const GameScene = memo(function GameScene({
           inputRef={inputRef}
           cameraRef={cameraRef}
           inputRefEnabled={inputRefEnabled}
+          emoteRef={emoteRef}
+          onEmoteStop={onEmoteStop}
+          onCharacterClick={onCharacterClick}
           onPosition={onPosition}
           onNearest={onNearest}
           onInteract={onInteract}

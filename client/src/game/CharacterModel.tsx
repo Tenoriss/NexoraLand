@@ -4,6 +4,8 @@ import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { CharacterConfig } from '../lib/api';
 
+export type EmoteId = 'wave' | 'dance' | 'spin' | 'cheer' | 'sit';
+
 function ClayMaterial({ color, roughness = 0.9 }: { color: string; roughness?: number }) {
   return <meshStandardMaterial color={color} roughness={roughness} metalness={0} />;
 }
@@ -22,11 +24,13 @@ export const CharacterModel = memo(function CharacterModel({
   moving = false,
   running = false,
   motionRef,
+  emoteRef,
 }: {
   config: CharacterConfig;
   moving?: boolean;
   running?: boolean;
   motionRef?: MutableRefObject<{ moving: boolean; running: boolean }>;
+  emoteRef?: MutableRefObject<{ name: EmoteId | null; startedAt: number }>;
 }) {
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
@@ -38,19 +42,86 @@ export const CharacterModel = memo(function CharacterModel({
     const delta = Math.min(rawDelta, 0.05);
     const isMoving = motionRef ? motionRef.current.moving : moving;
     const isRunning = motionRef ? motionRef.current.running : running;
-    const time = state.clock.elapsedTime * (isRunning ? 10 : 6.5);
-    const swing = isMoving ? Math.sin(time) * (isRunning ? 0.65 : 0.42) : 0;
-    if (leftLeg.current) leftLeg.current.rotation.x = THREE.MathUtils.damp(leftLeg.current.rotation.x, swing, 14, delta);
-    if (rightLeg.current) rightLeg.current.rotation.x = THREE.MathUtils.damp(rightLeg.current.rotation.x, -swing, 14, delta);
-    if (leftArm.current) leftArm.current.rotation.x = THREE.MathUtils.damp(leftArm.current.rotation.x, -swing * 0.75, 14, delta);
-    if (rightArm.current) rightArm.current.rotation.x = THREE.MathUtils.damp(rightArm.current.rotation.x, swing * 0.75, 14, delta);
+    const t = state.clock.elapsedTime;
+    const activeEmote = !isMoving && emoteRef?.current.name ? emoteRef.current.name : null;
+
+    let lLegX = 0;
+    let rLegX = 0;
+    let lArmX = 0;
+    let rArmX = 0;
+    let lArmZ = 0;
+    let rArmZ = 0;
+    let bodyY = Math.sin(t * 1.8) * 0.018;
+    let bodyZ = 0;
+    let bodyYRot = 0;
+    let spinning = false;
+
+    if (isMoving) {
+      const walkTime = t * (isRunning ? 10 : 6.5);
+      const swing = Math.sin(walkTime) * (isRunning ? 0.65 : 0.42);
+      lLegX = swing;
+      rLegX = -swing;
+      lArmX = -swing * 0.75;
+      rArmX = swing * 0.75;
+      bodyY = Math.abs(Math.sin(walkTime)) * 0.055;
+      bodyZ = Math.sin(walkTime * 0.5) * 0.018;
+    } else if (activeEmote === 'wave') {
+      rArmZ = -2.35 + Math.sin(t * 7.5) * 0.35;
+      rArmX = 0.22;
+      lArmZ = 0.14;
+      bodyZ = Math.sin(t * 3.8) * 0.045;
+    } else if (activeEmote === 'dance') {
+      bodyY = Math.abs(Math.sin(t * 6)) * 0.14;
+      bodyZ = Math.sin(t * 3) * 0.12;
+      bodyYRot = Math.sin(t * 3) * 0.3;
+      lArmX = Math.sin(t * 6) * 0.85;
+      rArmX = -Math.sin(t * 6) * 0.85;
+      lArmZ = 0.45 + Math.cos(t * 6) * 0.25;
+      rArmZ = -0.45 - Math.cos(t * 6) * 0.25;
+      lLegX = Math.sin(t * 6) * 0.35;
+      rLegX = -Math.sin(t * 6) * 0.35;
+    } else if (activeEmote === 'spin') {
+      spinning = true;
+      bodyY = Math.abs(Math.sin(t * 5)) * 0.09;
+      lArmZ = 1.15;
+      rArmZ = -1.15;
+      if (body.current) {
+        body.current.rotation.y += delta * 5.4;
+      }
+    } else if (activeEmote === 'cheer') {
+      bodyY = Math.abs(Math.sin(t * 7)) * 0.18;
+      lArmZ = 2.45 + Math.sin(t * 7) * 0.22;
+      rArmZ = -2.45 - Math.sin(t * 7) * 0.22;
+      lArmX = 0.2;
+      rArmX = 0.2;
+    } else if (activeEmote === 'sit') {
+      bodyY = -0.26 + Math.sin(t * 1.8) * 0.015;
+      lLegX = -1.25;
+      rLegX = -1.25;
+      lArmX = -0.35;
+      rArmX = -0.35;
+      lArmZ = 0.16;
+      rArmZ = -0.16;
+    }
+
+    if (leftLeg.current) leftLeg.current.rotation.x = THREE.MathUtils.damp(leftLeg.current.rotation.x, lLegX, 14, delta);
+    if (rightLeg.current) rightLeg.current.rotation.x = THREE.MathUtils.damp(rightLeg.current.rotation.x, rLegX, 14, delta);
+    if (leftArm.current) {
+      leftArm.current.rotation.x = THREE.MathUtils.damp(leftArm.current.rotation.x, lArmX, 14, delta);
+      leftArm.current.rotation.z = THREE.MathUtils.damp(leftArm.current.rotation.z, lArmZ, 14, delta);
+    }
+    if (rightArm.current) {
+      rightArm.current.rotation.x = THREE.MathUtils.damp(rightArm.current.rotation.x, rArmX, 14, delta);
+      rightArm.current.rotation.z = THREE.MathUtils.damp(rightArm.current.rotation.z, rArmZ, 14, delta);
+    }
     if (body.current) {
-      const targetY = isMoving
-        ? Math.abs(Math.sin(time)) * 0.055
-        : Math.sin(state.clock.elapsedTime * 1.8) * 0.018;
-      const targetRotZ = isMoving ? Math.sin(time * 0.5) * 0.018 : 0;
-      body.current.position.y = THREE.MathUtils.damp(body.current.position.y, targetY, 16, delta);
-      body.current.rotation.z = THREE.MathUtils.damp(body.current.rotation.z, targetRotZ, 16, delta);
+      body.current.position.y = THREE.MathUtils.damp(body.current.position.y, bodyY, 14, delta);
+      body.current.rotation.z = THREE.MathUtils.damp(body.current.rotation.z, bodyZ, 14, delta);
+      if (!spinning) {
+        const curY = body.current.rotation.y;
+        const diff = Math.atan2(Math.sin(bodyYRot - curY), Math.cos(bodyYRot - curY));
+        body.current.rotation.y = curY + diff * (1 - Math.exp(-12 * delta));
+      }
     }
   });
 

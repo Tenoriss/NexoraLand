@@ -12,6 +12,82 @@ export const INTERACTABLES = {
   cyber: { position: [-9, 0, 4] as [number, number, number], label: 'Zona Siber', mission: 'cyber-guardian', range: 3.6 },
 };
 
+interface BiomeStyle {
+  pathColor: string;
+  rockColor: string;
+  buildingWall: string;
+  buildingRoof: string;
+  pedestalColor: string;
+  foliage: 'pine' | 'candy' | 'mushroom' | 'palm' | 'ruins' | 'solar' | 'acacia' | 'crystal';
+}
+
+const BIOME_STYLES: Record<string, BiomeStyle> = {
+  caldera: {
+    pathColor: '#A6947D',
+    rockColor: '#5A5255',
+    buildingWall: '#E6D4BC',
+    buildingRoof: '#4C3D47',
+    pedestalColor: '#D6C4AD',
+    foliage: 'pine',
+  },
+  candy: {
+    pathColor: '#FCE7EF',
+    rockColor: '#F7B2BD',
+    buildingWall: '#FFF0F5',
+    buildingRoof: '#D95D82',
+    pedestalColor: '#FDE2EB',
+    foliage: 'candy',
+  },
+  violet: {
+    pathColor: '#C2B0DB',
+    rockColor: '#746585',
+    buildingWall: '#EAE1F5',
+    buildingRoof: '#6B4E8C',
+    pedestalColor: '#DFD2F0',
+    foliage: 'mushroom',
+  },
+  palm: {
+    pathColor: '#F5E2B3',
+    rockColor: '#C8B088',
+    buildingWall: '#F7EAD2',
+    buildingRoof: '#3E7A48',
+    pedestalColor: '#EFE0BE',
+    foliage: 'palm',
+  },
+  mossy: {
+    pathColor: '#B7BD9C',
+    rockColor: '#7D8572',
+    buildingWall: '#E3E4D3',
+    buildingRoof: '#5B6E46',
+    pedestalColor: '#D5D8C2',
+    foliage: 'ruins',
+  },
+  sunstone: {
+    pathColor: '#F2D28B',
+    rockColor: '#C48349',
+    buildingWall: '#F7E5C0',
+    buildingRoof: '#B67B2C',
+    pedestalColor: '#EDD6A4',
+    foliage: 'solar',
+  },
+  savannah: {
+    pathColor: '#DFC487',
+    rockColor: '#9C8B63',
+    buildingWall: '#F4E8C8',
+    buildingRoof: '#5B873A',
+    pedestalColor: '#E6D8B5',
+    foliage: 'acacia',
+  },
+  ruby: {
+    pathColor: '#9F889A',
+    rockColor: '#5E5063',
+    buildingWall: '#E5D8E2',
+    buildingRoof: '#7E2D57',
+    pedestalColor: '#D6C4D2',
+    foliage: 'crystal',
+  },
+};
+
 const TREES: { position: [number, number, number]; scale: number; pine?: boolean }[] = [
   { position: [-5, 0, -12], scale: 1.1, pine: true },
   { position: [-15, 0, -6], scale: 0.9 },
@@ -34,6 +110,10 @@ const ROCKS: { position: [number, number, number]; scale: number }[] = [
   { position: [5, 0.25, -9], scale: 0.65 },
   { position: [14, 0.3, 0], scale: 0.8 },
 ];
+
+const CANDY_COLORS = ['#FF6B9D', '#74EBD5', '#FFD166', '#B983FF'];
+const MUSHROOM_COLORS = ['#9A79B8', '#77558F', '#C47BE4'];
+const RUBY_COLORS = ['#B65D7C', '#8E4A79', '#D95B87'];
 
 const labelTextureCache = new Map<string, { texture: THREE.CanvasTexture; aspect: number }>();
 
@@ -103,33 +183,40 @@ function Label({ position, children, color = '#003641' }: { position: [number, n
   );
 }
 
-function Tree({ position, scale = 1, pine = false }: { position: [number, number, number]; scale?: number; pine?: boolean }) {
+function Tree({ position, scale = 1, pine = false, leafDark = '#26705A', leafLight = '#3C8A61', trunk = '#79543A' }: {
+  position: [number, number, number];
+  scale?: number;
+  pine?: boolean;
+  leafDark?: string;
+  leafLight?: string;
+  trunk?: string;
+}) {
   return (
     <group position={position} scale={scale}>
       <mesh castShadow position={[0, 0.8, 0]}>
         <cylinderGeometry args={[0.15, 0.22, 1.6, 6]} />
-        <meshStandardMaterial color="#79543A" flatShading />
+        <meshStandardMaterial color={trunk} flatShading />
       </mesh>
       {pine ? (
         <>
           <mesh castShadow position={[0, 1.8, 0]}>
             <coneGeometry args={[1.05, 2.1, 7]} />
-            <meshStandardMaterial color="#26705A" flatShading />
+            <meshStandardMaterial color={leafDark} flatShading />
           </mesh>
           <mesh castShadow position={[0, 2.75, 0]}>
             <coneGeometry args={[0.72, 1.55, 7]} />
-            <meshStandardMaterial color="#3C8A61" flatShading />
+            <meshStandardMaterial color={leafLight} flatShading />
           </mesh>
         </>
       ) : (
         <>
           <mesh castShadow position={[0, 2, 0]}>
             <icosahedronGeometry args={[1.05, 0]} />
-            <meshStandardMaterial color="#43834D" flatShading />
+            <meshStandardMaterial color={leafDark} flatShading />
           </mesh>
           <mesh castShadow position={[0.55, 1.7, 0.15]}>
             <icosahedronGeometry args={[0.68, 0]} />
-            <meshStandardMaterial color="#62A653" flatShading />
+            <meshStandardMaterial color={leafLight} flatShading />
           </mesh>
         </>
       )}
@@ -137,18 +224,175 @@ function Tree({ position, scale = 1, pine = false }: { position: [number, number
   );
 }
 
-function Rock({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+function BiomeProp({ position, scale = 1, index, style, pine = false }: {
+  position: [number, number, number];
+  scale?: number;
+  index: number;
+  style: BiomeStyle;
+  pine?: boolean;
+}) {
+  if (style.foliage === 'candy') {
+    const color = CANDY_COLORS[index % CANDY_COLORS.length];
+    return index % 3 === 0 ? (
+      <group position={position} scale={scale}>
+        <mesh castShadow position={[0, 1.15, 0]}>
+          <cylinderGeometry args={[0.14, 0.14, 2.3, 8]} />
+          <meshStandardMaterial color="#FFFFFF" />
+        </mesh>
+        <mesh position={[0, 1.45, 0]}>
+          <cylinderGeometry args={[0.15, 0.15, 0.32, 8]} />
+          <meshStandardMaterial color="#E14D6A" />
+        </mesh>
+        <mesh castShadow position={[0.18, 2.28, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <torusGeometry args={[0.24, 0.12, 6, 12, Math.PI]} />
+          <meshStandardMaterial color="#E14D6A" />
+        </mesh>
+      </group>
+    ) : (
+      <group position={position} scale={scale}>
+        <mesh castShadow position={[0, 0.95, 0]}>
+          <cylinderGeometry args={[0.09, 0.11, 1.9, 6]} />
+          <meshStandardMaterial color="#FFF8F2" />
+        </mesh>
+        <mesh castShadow position={[0, 2.1, 0]}>
+          <sphereGeometry args={[0.72, 12, 10]} />
+          <meshStandardMaterial color={color} roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 2.1, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.72, 0.08, 6, 14]} />
+          <meshStandardMaterial color="#FFFFFF" />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (style.foliage === 'mushroom') {
+    const cap = MUSHROOM_COLORS[index % MUSHROOM_COLORS.length];
+    return (
+      <group position={position} scale={scale}>
+        <mesh castShadow position={[0, 0.9, 0]}>
+          <cylinderGeometry args={[0.18, 0.28, 1.8, 7]} />
+          <meshStandardMaterial color="#EDE4F5" flatShading />
+        </mesh>
+        <mesh castShadow position={[0, 1.85, 0]} scale={[1, 0.55, 1]}>
+          <sphereGeometry args={[1.05, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshStandardMaterial color={cap} emissive={cap} emissiveIntensity={0.22} flatShading />
+        </mesh>
+        <mesh position={[0.35, 2.12, 0.25]}>
+          <sphereGeometry args={[0.14, 6, 6]} />
+          <meshStandardMaterial color="#F7C6FF" emissive="#F7C6FF" emissiveIntensity={0.45} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (style.foliage === 'palm') {
+    return <Palm position={position} scale={scale} />;
+  }
+
+  if (style.foliage === 'ruins') {
+    return index % 2 === 0 ? (
+      <group position={position} scale={scale}>
+        <mesh castShadow position={[0, 1.05, 0]}>
+          <cylinderGeometry args={[0.34, 0.42, 2.1, 6]} />
+          <meshStandardMaterial color="#87907A" flatShading />
+        </mesh>
+        <mesh position={[0, 2.15, 0]} scale={[1, 0.35, 1]}>
+          <icosahedronGeometry args={[0.48, 0]} />
+          <meshStandardMaterial color="#627846" flatShading />
+        </mesh>
+      </group>
+    ) : (
+      <Tree position={position} scale={scale} leafDark="#556B45" leafLight="#728B56" trunk="#6E533B" />
+    );
+  }
+
+  if (style.foliage === 'solar') {
+    return index % 2 === 0 ? (
+      <group position={position} scale={scale}>
+        <mesh castShadow position={[0, 1.1, 0]}>
+          <cylinderGeometry args={[0.25, 0.36, 2.2, 6]} />
+          <meshStandardMaterial color="#C99754" flatShading />
+        </mesh>
+        <mesh position={[0, 2.45, 0]} rotation={[0, Math.PI / 4, 0]}>
+          <octahedronGeometry args={[0.42]} />
+          <meshStandardMaterial color="#FFE082" emissive="#F59E0B" emissiveIntensity={0.35} flatShading />
+        </mesh>
+      </group>
+    ) : (
+      <group position={position} scale={scale}>
+        <mesh castShadow position={[0, 0.95, 0]}>
+          <capsuleGeometry args={[0.2, 1.3, 4, 8]} />
+          <meshStandardMaterial color="#5E8A48" flatShading />
+        </mesh>
+        <mesh position={[0.26, 1.15, 0]} rotation={[0, 0, -0.5]}>
+          <capsuleGeometry args={[0.11, 0.42, 4, 6]} />
+          <meshStandardMaterial color="#5E8A48" flatShading />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (style.foliage === 'acacia') {
+    return (
+      <group position={position} scale={scale}>
+        <mesh castShadow position={[0, 1.0, 0]}>
+          <cylinderGeometry args={[0.12, 0.2, 2.0, 6]} />
+          <meshStandardMaterial color="#7C5638" flatShading />
+        </mesh>
+        <mesh castShadow position={[0, 2.1, 0]} scale={[1.45, 0.34, 1.45]}>
+          <cylinderGeometry args={[1.05, 0.72, 0.85, 8]} />
+          <meshStandardMaterial color="#5C9442" flatShading />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (style.foliage === 'crystal') {
+    const color = RUBY_COLORS[index % RUBY_COLORS.length];
+    return (
+      <group position={position} scale={scale}>
+        <mesh castShadow position={[0, 1.05, 0]} rotation={[0.08, index, 0.12]}>
+          <octahedronGeometry args={[0.72]} />
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.28} flatShading />
+        </mesh>
+        <mesh position={[0.38, 0.65, 0.2]} rotation={[-0.2, 0.5, -0.25]}>
+          <octahedronGeometry args={[0.42]} />
+          <meshStandardMaterial color="#D9829D" emissive="#9A4C73" emissiveIntensity={0.22} flatShading />
+        </mesh>
+      </group>
+    );
+  }
+
+  // Caldera volcanic pines + spires
+  return index % 3 === 0 ? (
+    <group position={position} scale={scale}>
+      <mesh castShadow position={[0, 1.25, 0]}>
+        <coneGeometry args={[0.62, 2.5, 6]} />
+        <meshStandardMaterial color="#3E3740" flatShading />
+      </mesh>
+      <mesh position={[0, 0.2, 0]}>
+        <cylinderGeometry args={[0.72, 0.85, 0.35, 6]} />
+        <meshStandardMaterial color="#5A4B49" flatShading />
+      </mesh>
+    </group>
+  ) : (
+    <Tree position={position} scale={scale} pine={pine} leafDark="#374C42" leafLight="#4C6353" trunk="#5A4032" />
+  );
+}
+
+function Rock({ position, scale = 1, color = '#82918A' }: { position: [number, number, number]; scale?: number; color?: string }) {
   return (
     <mesh castShadow receiveShadow position={position} scale={scale} rotation={[0.2, scale, 0.1]}>
       <dodecahedronGeometry args={[0.65, 0]} />
-      <meshStandardMaterial color="#82918A" flatShading />
+      <meshStandardMaterial color={color} flatShading />
     </mesh>
   );
 }
 
-function Palm({ position }: { position: [number, number, number] }) {
+function Palm({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
   return (
-    <group position={position} rotation={[0.06, 0, -0.08]}>
+    <group position={position} scale={scale} rotation={[0.06, 0, -0.08]}>
       <mesh castShadow position={[0, 1.4, 0]}>
         <cylinderGeometry args={[0.13, 0.23, 2.8, 7]} />
         <meshStandardMaterial color="#9B7045" flatShading />
@@ -189,7 +433,7 @@ function Building({ position, color, roof, label }: { position: [number, number,
   );
 }
 
-function InfoCenter() {
+function InfoCenter({ wall, roof }: { wall: string; roof: string }) {
   const crystalRef = useRef<THREE.Mesh>(null);
   useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
@@ -200,7 +444,7 @@ function InfoCenter() {
   });
   return (
     <group position={[0, 0, -8]}>
-      <Building position={[0, 0, 0]} color="#F4E8C8" roof="#00687A" label="Information Center" />
+      <Building position={[0, 0, 0]} color={wall} roof={roof} label="Information Center" />
       <group position={[0, 0, 3.2]}>
         <mesh castShadow position={[0, 0.75, 0]}>
           <cylinderGeometry args={[0.75, 0.9, 1.5, 6]} />
@@ -216,13 +460,13 @@ function InfoCenter() {
   );
 }
 
-function IpoStation({ position, kind }: { position: [number, number, number]; kind: 'input' | 'process' | 'output' }) {
+function IpoStation({ position, kind, pedestal }: { position: [number, number, number]; kind: 'input' | 'process' | 'output'; pedestal: string }) {
   const colors = { input: '#00A7C4', process: '#8A6BBE', output: '#E09B3D' };
   return (
     <group position={position}>
       <mesh castShadow receiveShadow position={[0, 0.45, 0]}>
         <cylinderGeometry args={[1, 1.15, 0.9, 6]} />
-        <meshStandardMaterial color="#E6D9B8" flatShading />
+        <meshStandardMaterial color={pedestal} flatShading />
       </mesh>
       <mesh castShadow position={[0, 1.35, 0]}>
         <boxGeometry args={[0.95, 0.75, 0.75]} />
@@ -414,7 +658,65 @@ function ScenicLocation({
   );
 }
 
-function PathBetween({ from, to, width = 1.5 }: { from: [number, number]; to: [number, number]; width?: number }) {
+function BiomeAccents({ regionId }: { regionId: string }) {
+  if (regionId === 'caldera') {
+    return (
+      <group>
+        {[[-6, -5], [9.5, -3.5]].map(([x, z], index) => (
+          <group key={index} position={[x, 0.03, z]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[1.65, 10]} />
+              <meshStandardMaterial color="#FF6B35" emissive="#FF4500" emissiveIntensity={0.55} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+              <ringGeometry args={[1.55, 1.95, 10]} />
+              <meshStandardMaterial color="#423639" flatShading />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+  if (regionId === 'palm') {
+    return (
+      <group>
+        <mesh castShadow receiveShadow position={[18.8, 0.12, 0]}>
+          <boxGeometry args={[5.5, 0.22, 2.2]} />
+          <meshStandardMaterial color="#B98756" flatShading />
+        </mesh>
+        <group position={[15.5, 0, 14]}>
+          <mesh position={[0, 0.9, 0]}>
+            <cylinderGeometry args={[0.05, 0.05, 1.8, 6]} />
+            <meshStandardMaterial color="#FFFFFF" />
+          </mesh>
+          <mesh castShadow position={[0, 1.85, 0]}>
+            <coneGeometry args={[1.1, 0.55, 8]} />
+            <meshStandardMaterial color="#FF6B6B" flatShading />
+          </mesh>
+        </group>
+      </group>
+    );
+  }
+  if (regionId === 'savannah') {
+    return (
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-6.5, 0.025, 14.5]}>
+        <circleGeometry args={[2.1, 12]} />
+        <meshStandardMaterial color="#4CB5C6" roughness={0.25} />
+      </mesh>
+    );
+  }
+  if (regionId === 'candy') {
+    return (
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[6, 0.025, -4]}>
+        <circleGeometry args={[1.9, 10]} />
+        <meshStandardMaterial color="#F9A8D4" />
+      </mesh>
+    );
+  }
+  return null;
+}
+
+function PathBetween({ from, to, width = 1.5, color = '#DECDA6' }: { from: [number, number]; to: [number, number]; width?: number; color?: string }) {
   const dx = to[0] - from[0];
   const dz = to[1] - from[1];
   const length = Math.sqrt(dx * dx + dz * dz);
@@ -422,13 +724,14 @@ function PathBetween({ from, to, width = 1.5 }: { from: [number, number]; to: [n
   return (
     <mesh receiveShadow position={[(from[0] + to[0]) / 2, 0.025, (from[1] + to[1]) / 2]} rotation={[-Math.PI / 2, 0, angle]}>
       <planeGeometry args={[width, length]} />
-      <meshStandardMaterial color="#DECDA6" flatShading />
+      <meshStandardMaterial color={color} flatShading />
     </mesh>
   );
 }
 
 export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?: string }) {
   const region = getRegionContent(regionId);
+  const style = BIOME_STYLES[regionId] || BIOME_STYLES.caldera;
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.25, 0]}>
@@ -452,22 +755,23 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
         <meshStandardMaterial color={region.theme.ground} flatShading />
       </mesh>
 
-      <PathBetween from={[0, 14]} to={[0, -4]} width={2.1} />
-      <PathBetween from={[0, 1]} to={[9, 5]} width={1.5} />
-      <PathBetween from={[0, 1]} to={[-9, 4]} width={1.5} />
-      <PathBetween from={[0, -3]} to={[-11, -9]} width={1.2} />
-      <PathBetween from={[1, -2]} to={[11, -8]} width={1.2} />
-      <PathBetween from={[0, 1]} to={[-15, 4]} width={1.1} />
-      <PathBetween from={[0, -3]} to={[1, -15]} width={1.1} />
-      <PathBetween from={[-1, 5]} to={[-12, 12]} width={1.1} />
-      <PathBetween from={[3, 5]} to={[5, 16]} width={1.1} />
+      <PathBetween from={[0, 14]} to={[0, -4]} width={2.1} color={style.pathColor} />
+      <PathBetween from={[0, 1]} to={[9, 5]} width={1.5} color={style.pathColor} />
+      <PathBetween from={[0, 1]} to={[-9, 4]} width={1.5} color={style.pathColor} />
+      <PathBetween from={[0, -3]} to={[-11, -9]} width={1.2} color={style.pathColor} />
+      <PathBetween from={[1, -2]} to={[11, -8]} width={1.2} color={style.pathColor} />
+      <PathBetween from={[0, 1]} to={[-15, 4]} width={1.1} color={style.pathColor} />
+      <PathBetween from={[0, -3]} to={[1, -15]} width={1.1} color={style.pathColor} />
+      <PathBetween from={[-1, 5]} to={[-12, 12]} width={1.1} color={style.pathColor} />
+      <PathBetween from={[3, 5]} to={[5, 16]} width={1.1} color={style.pathColor} />
 
-      <InfoCenter />
-      <IpoStation position={INTERACTABLES.input.position} kind="input" />
-      <IpoStation position={INTERACTABLES.process.position} kind="process" />
-      <IpoStation position={INTERACTABLES.output.position} kind="output" />
+      <InfoCenter wall={style.buildingWall} roof={style.buildingRoof} />
+      <IpoStation position={INTERACTABLES.input.position} kind="input" pedestal={style.pedestalColor} />
+      <IpoStation position={INTERACTABLES.process.position} kind="process" pedestal={style.pedestalColor} />
+      <IpoStation position={INTERACTABLES.output.position} kind="output" pedestal={style.pedestalColor} />
       <CyberZone />
       <RegionBeacon regionId={regionId} />
+      <BiomeAccents regionId={regionId} />
 
       {regionId === 'caldera' && <Building position={[-12, 0, -10]} color="#9A6C53" roof="#4C3D47" label="Caldera Citadel" />}
       {regionId === 'candy' && <Building position={[12, 0, -9]} color="#F3D4C4" roof="#B65D65" label="Candy Cane Isle" />}
@@ -488,29 +792,26 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
       {regionId === 'ruby' && <ScenicLocation position={[5, 0, 16]} name="Ruby Crystal Caves" color="#9A4C73" kind="crystals" />}
 
       {TREES.map((tree, index) => (
-        <Tree key={index} position={tree.position} scale={tree.scale} pine={tree.pine} />
+        <BiomeProp key={index} index={index} position={tree.position} scale={tree.scale} pine={tree.pine} style={style} />
       ))}
       {PALMS.map((pos, index) => (
-        <Palm key={index} position={pos} />
+        style.foliage === 'candy' || style.foliage === 'crystal' || style.foliage === 'mushroom'
+          ? <BiomeProp key={`extra-${index}`} index={index + 9} position={pos} scale={0.95} style={style} />
+          : <Palm key={index} position={pos} />
       ))}
       {ROCKS.map((rock, index) => (
-        <Rock key={index} position={rock.position} scale={rock.scale} />
+        <Rock key={index} position={rock.position} scale={rock.scale} color={style.rockColor} />
       ))}
 
       <RigidBody type="fixed" colliders={false}>
-        {/* Ground slab */}
         <CuboidCollider args={[19.5, 0.2, 19.5]} position={[0, -0.2, 0]} />
-
-        {/* Information Center building & Kristal Data pedestal */}
         <CuboidCollider args={[1.7, 1.5, 1.45]} position={[0, 1.5, -8]} />
         <CylinderCollider args={[0.9, 0.92]} position={[0, 0.9, -4.8]} />
 
-        {/* IPO stations */}
         <CylinderCollider args={[0.9, 1.15]} position={[7, 0.9, 1]} />
         <CylinderCollider args={[0.9, 1.15]} position={[11, 0.9, 5]} />
         <CylinderCollider args={[0.9, 1.15]} position={[7, 0.9, 9]} />
 
-        {/* Cyber Zone 4 pillars & core */}
         {[0, 1, 2, 3].map((index) => {
           const angle = (index / 4) * Math.PI * 2;
           return (
@@ -523,10 +824,8 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
         })}
         <CylinderCollider args={[0.9, 0.78]} position={[-9, 0.9, 4]} />
 
-        {/* Active Region Beacon */}
         <CylinderCollider args={[0.9, 1.02]} position={[region.discoveryPosition[0], 0.9, region.discoveryPosition[1]]} />
 
-        {/* Region-specific landmarks */}
         {regionId === 'caldera' && <CuboidCollider args={[1.7, 1.5, 1.45]} position={[-12, 1.5, -10]} />}
         {regionId === 'candy' && <CuboidCollider args={[1.7, 1.5, 1.45]} position={[12, 1.5, -9]} />}
         {regionId === 'palm' && <CuboidCollider args={[1.7, 1.5, 1.45]} position={[12, 1.5, 11]} />}
@@ -565,7 +864,6 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
           </>
         )}
 
-        {/* Trees, palms & rocks */}
         {TREES.map((tree, index) => (
           <CylinderCollider
             key={`tree-col-${index}`}

@@ -80,9 +80,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .canvas-container canvas { touch-action: none; }
 input[type='range'] { accent-color: #00687A; }
-/* Mobile gameplay is intentionally landscape-first. */
+/* Mobile gameplay is intentionally landscape-first (coarse pointers only so narrow desktop windows/previews stay playable). */
 .landscape-gate { display: none; }
-@media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 600px) {
+@media (orientation: portrait) and (pointer: coarse) {
   .landscape-gate { display: flex; }
 }
 

@@ -44,7 +44,7 @@ const locations = [
     id: 'mossy',
     name: 'Mossy Ruins',
     position: [36, 32],
-    spawn: [-12.5, 5.4],
+    spawn: [-12.5, 8.2],
     color: '#65734A',
     icon: Landmark,
   },
@@ -89,7 +89,10 @@ export default function WorldMap() {
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
 
   function travelTo(location: (typeof locations)[number]) {
-    navigate('/play', { state: { spawn: location.spawn, region: location.name, regionId: location.id } });
+    sessionStorage.setItem('nexora_active_region', location.id);
+    navigate(`/play?region=${encodeURIComponent(location.id)}`, {
+      state: { spawn: location.spawn, region: location.name, regionId: location.id },
+    });
   }
 
   return (
