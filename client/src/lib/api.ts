@@ -1,4 +1,5 @@
 export interface CharacterConfig {
+  gender?: 'boy' | 'girl';
   style: string;
   skin: string;
   shirt: string;

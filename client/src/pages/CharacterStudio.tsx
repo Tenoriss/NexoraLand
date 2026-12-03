@@ -25,6 +25,13 @@ const hairStyles = [
   { id: 'spiky', name: 'Landak' },
   { id: 'bun', name: 'Cepol' },
   { id: 'bob', name: 'Bob' },
+  { id: 'ponytail', name: 'Kuncir' },
+  { id: 'pigtails', name: 'Kuncir Dua' },
+];
+
+const genders: { id: 'boy' | 'girl'; name: string }[] = [
+  { id: 'boy', name: 'Laki-laki' },
+  { id: 'girl', name: 'Perempuan' },
 ];
 
 const hatStyles = [
@@ -65,6 +72,7 @@ function Swatches({ values, selected, onChange, label }: { values: string[]; sel
 export default function CharacterStudio() {
   const { player, saveCharacter } = useGame();
   const [config, setConfig] = useState<CharacterConfig>(() => ({
+    gender: 'boy',
     hairStyle: 'classic',
     hatStyle: 'explorer',
     ...player!.character_config,
@@ -74,8 +82,22 @@ export default function CharacterStudio() {
   const navigate = useNavigate();
 
   const update = (key: keyof CharacterConfig, value: string | boolean) => setConfig((current) => ({ ...current, [key]: value }));
+  const activeGender = config.gender === 'girl' ? 'girl' : 'boy';
   const activeHatStyle = config.hat ? config.hatStyle || 'explorer' : 'none';
   const activeHairStyle = config.hairStyle || 'classic';
+
+  function selectGender(nextGender: 'boy' | 'girl') {
+    setConfig((current) => {
+      const currentHair = current.hairStyle || 'classic';
+      const nextHair =
+        nextGender === 'girl' && currentHair === 'classic'
+          ? 'ponytail'
+          : nextGender === 'boy' && (currentHair === 'ponytail' || currentHair === 'pigtails')
+            ? 'classic'
+            : currentHair;
+      return { ...current, gender: nextGender, hairStyle: nextHair };
+    });
+  }
 
   function selectHatStyle(id: string) {
     if (id === 'none') {
@@ -87,8 +109,10 @@ export default function CharacterStudio() {
 
   function randomize() {
     const pick = <T,>(items: T[]) => items[Math.floor(Math.random() * items.length)];
+    const chosenGender = pick(['boy', 'girl'] as const);
     const chosenHat = pick(hatStyles).id;
     setConfig({
+      gender: chosenGender,
       style: pick(styles).id,
       hairStyle: pick(hairStyles).id,
       hatStyle: chosenHat,
@@ -165,7 +189,7 @@ export default function CharacterStudio() {
                 <meshStandardMaterial color="#B7A7D9" roughness={1} metalness={0} />
               </mesh>
               <ContactShadows
-                key={`${config.style}-${activeHairStyle}-${activeHatStyle}`}
+                key={`${activeGender}-${config.style}-${activeHairStyle}-${activeHatStyle}`}
                 frames={1}
                 resolution={256}
                 position={[0, -1.05, 0]}
@@ -209,6 +233,22 @@ export default function CharacterStudio() {
             </div>
 
             <div className="space-y-5">
+              <div>
+                <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">Karakter</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {genders.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectGender(item.id)}
+                      className={`flex items-center justify-center gap-2 rounded-2xl border-2 px-4 py-2.5 text-xs font-bold transition ${activeGender === item.id ? 'border-teal bg-teal text-white' : 'border-teal/10 bg-white text-teal-dark hover:border-teal/35'}`}
+                    >
+                      <UserRound size={15} /> {item.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">
                   <Sparkles size={11} className="text-teal" /> Style karakter
@@ -261,7 +301,7 @@ export default function CharacterStudio() {
               <Swatches label="Warna kulit" values={skins} selected={config.skin} onChange={(value) => update('skin', value)} />
               <Swatches label="Warna baju" values={shirts} selected={config.shirt} onChange={(value) => update('shirt', value)} />
               <div className="grid gap-5 sm:grid-cols-2">
-                <Swatches label="Celana" values={pants} selected={config.pants} onChange={(value) => update('pants', value)} />
+                <Swatches label={activeGender === 'girl' ? 'Rok & sepatu' : 'Celana'} values={pants} selected={config.pants} onChange={(value) => update('pants', value)} />
                 <Swatches label="Rambut" values={hairs} selected={config.hair} onChange={(value) => update('hair', value)} />
               </div>
             </div>

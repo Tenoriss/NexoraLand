@@ -68,6 +68,7 @@ api.post('/players/register', (req, res) => {
 
   const id = crypto.randomUUID();
   const config = {
+    gender: 'boy',
     style: 'trailblazer',
     hairStyle: 'classic',
     hatStyle: 'explorer',

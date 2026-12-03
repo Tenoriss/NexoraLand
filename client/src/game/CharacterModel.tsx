@@ -54,6 +54,8 @@ export const CharacterModel = memo(function CharacterModel({
     }
   });
 
+  const gender = config.gender === 'girl' ? 'girl' : 'boy';
+  const isGirl = gender === 'girl';
   const style = config.style || 'trailblazer';
   const hairStyle = config.hairStyle || 'classic';
   const hatStyle = config.hat ? config.hatStyle || 'explorer' : 'none';
@@ -70,48 +72,74 @@ export const CharacterModel = memo(function CharacterModel({
   const sleeveCuffColor =
     style === 'trailblazer' || style === 'creator' || style === 'navigator' ? accent : shirt;
 
+  const legX = isGirl ? 0.175 : 0.21;
+  const legRadius = isGirl ? 0.115 : 0.135;
+  const torsoWidth = isGirl ? 0.78 : 0.84;
+  const torsoDepth = isGirl ? 0.48 : 0.5;
+  const armX = isGirl ? 0.46 : 0.49;
+
   return (
     <group ref={body}>
       {/* Soft, rounded clay legs */}
       <group position={[0, 0.72, 0]}>
-        <group ref={leftLeg} position={[-0.21, 0, 0]}>
+        <group ref={leftLeg} position={[-legX, 0, 0]}>
           <mesh castShadow position={[0, -0.28, 0]}>
-            <capsuleGeometry args={[0.135, 0.38, 6, 14]} />
-            <ClayMaterial color={pants} />
+            <capsuleGeometry args={[legRadius, 0.37, 5, 12]} />
+            <ClayMaterial color={isGirl ? skin : pants} />
           </mesh>
-          <RoundedBox args={[0.3, 0.2, 0.46]} radius={0.07} smoothness={2} castShadow position={[0, -0.63, 0.075]}>
-            <ClayMaterial color={shoe} roughness={0.95} />
+          {isGirl && (
+            <mesh position={[0, -0.49, 0]}>
+              <cylinderGeometry args={[0.123, 0.123, 0.1, 12]} />
+              <ClayMaterial color="#F4F0E8" roughness={0.95} />
+            </mesh>
+          )}
+          <RoundedBox args={[isGirl ? 0.27 : 0.3, isGirl ? 0.18 : 0.2, isGirl ? 0.43 : 0.46]} radius={0.07} smoothness={2} castShadow position={[0, -0.63, 0.075]}>
+            <ClayMaterial color={isGirl ? pants : shoe} roughness={0.95} />
           </RoundedBox>
-          <RoundedBox args={[0.31, 0.06, 0.47]} radius={0.02} smoothness={2} position={[0, -0.7, 0.075]}>
+          <RoundedBox args={[isGirl ? 0.28 : 0.31, 0.06, isGirl ? 0.44 : 0.47]} radius={0.02} smoothness={2} position={[0, -0.7, 0.075]}>
             <ClayMaterial color={shoeAccent} roughness={0.95} />
           </RoundedBox>
         </group>
-        <group ref={rightLeg} position={[0.21, 0, 0]}>
+        <group ref={rightLeg} position={[legX, 0, 0]}>
           <mesh castShadow position={[0, -0.28, 0]}>
-            <capsuleGeometry args={[0.135, 0.38, 6, 14]} />
-            <ClayMaterial color={pants} />
+            <capsuleGeometry args={[legRadius, 0.37, 5, 12]} />
+            <ClayMaterial color={isGirl ? skin : pants} />
           </mesh>
-          <RoundedBox args={[0.3, 0.2, 0.46]} radius={0.07} smoothness={2} castShadow position={[0, -0.63, 0.075]}>
-            <ClayMaterial color={shoe} roughness={0.95} />
+          {isGirl && (
+            <mesh position={[0, -0.49, 0]}>
+              <cylinderGeometry args={[0.123, 0.123, 0.1, 12]} />
+              <ClayMaterial color="#F4F0E8" roughness={0.95} />
+            </mesh>
+          )}
+          <RoundedBox args={[isGirl ? 0.27 : 0.3, isGirl ? 0.18 : 0.2, isGirl ? 0.43 : 0.46]} radius={0.07} smoothness={2} castShadow position={[0, -0.63, 0.075]}>
+            <ClayMaterial color={isGirl ? pants : shoe} roughness={0.95} />
           </RoundedBox>
-          <RoundedBox args={[0.31, 0.06, 0.47]} radius={0.02} smoothness={2} position={[0, -0.7, 0.075]}>
+          <RoundedBox args={[isGirl ? 0.28 : 0.31, 0.06, isGirl ? 0.44 : 0.47]} radius={0.02} smoothness={2} position={[0, -0.7, 0.075]}>
             <ClayMaterial color={shoeAccent} roughness={0.95} />
           </RoundedBox>
         </group>
       </group>
 
+      {/* Flared clay skirt for female character */}
+      {isGirl && (
+        <mesh castShadow position={[0, 0.74, 0]}>
+          <cylinderGeometry args={[0.37, 0.5, 0.34, 18]} />
+          <ClayMaterial color={pants} />
+        </mesh>
+      )}
+
       {/* Rounded torso and soft clay backpack */}
-      <RoundedBox args={[0.84, 0.8, 0.5]} radius={0.2} smoothness={3} castShadow position={[0, 1.15, 0]}>
+      <RoundedBox args={[torsoWidth, 0.8, torsoDepth]} radius={0.2} smoothness={3} castShadow position={[0, 1.15, 0]}>
         <ClayMaterial color={shirt} />
       </RoundedBox>
-      <RoundedBox args={[0.32, 0.34, 0.08]} radius={0.03} smoothness={2} position={[0, 1.12, 0.245]}>
+      <RoundedBox args={[0.32, 0.34, 0.08]} radius={0.03} smoothness={2} position={[0, 1.12, torsoDepth / 2 - 0.005]}>
         <ClayMaterial color={accent} roughness={0.95} />
       </RoundedBox>
-      <RoundedBox args={[0.58, 0.62, 0.26]} radius={0.09} smoothness={2} castShadow position={[0, 1.13, -0.32]}>
+      <RoundedBox args={[0.56, 0.62, 0.26]} radius={0.09} smoothness={2} castShadow position={[0, 1.13, -0.31]}>
         <ClayMaterial color={style === 'cyber' ? '#36455A' : '#A87350'} />
       </RoundedBox>
-      {[-0.2, 0.2].map((x) => (
-        <RoundedBox key={x} args={[0.08, 0.56, 0.08]} radius={0.025} smoothness={2} position={[x, 1.22, -0.16]}>
+      {[-0.19, 0.19].map((x) => (
+        <RoundedBox key={x} args={[0.08, 0.56, 0.08]} radius={0.025} smoothness={2} position={[x, 1.22, -0.15]}>
           <ClayMaterial color={style === 'cyber' ? '#24343A' : '#7C5239'} />
         </RoundedBox>
       ))}
@@ -119,10 +147,10 @@ export const CharacterModel = memo(function CharacterModel({
       {/* Style-specific torso & waist outfits */}
       {(style === 'trailblazer' || style === 'ranger') && (
         <group position={[0, 0.82, 0]}>
-          <RoundedBox args={[0.87, 0.11, 0.53]} radius={0.04} smoothness={2} position={[0, 0, 0]}>
+          <RoundedBox args={[torsoWidth + 0.03, 0.11, torsoDepth + 0.03]} radius={0.04} smoothness={2} position={[0, 0, 0]}>
             <ClayMaterial color="#7C5239" />
           </RoundedBox>
-          <RoundedBox args={[0.16, 0.13, 0.09]} radius={0.03} smoothness={2} position={[0, 0, 0.25]}>
+          <RoundedBox args={[0.16, 0.13, 0.09]} radius={0.03} smoothness={2} position={[0, 0, torsoDepth / 2]}>
             <ClayMaterial color="#F2C14E" roughness={0.55} />
           </RoundedBox>
         </group>
@@ -209,35 +237,35 @@ export const CharacterModel = memo(function CharacterModel({
       )}
 
       {/* Soft capsule arms */}
-      <group ref={leftArm} position={[-0.49, 1.41, 0]}>
+      <group ref={leftArm} position={[-armX, 1.41, 0]}>
         <mesh castShadow position={[0, -0.27, 0]}>
-          <capsuleGeometry args={[0.115, 0.37, 6, 14]} />
+          <capsuleGeometry args={[isGirl ? 0.102 : 0.115, 0.37, 5, 12]} />
           <ClayMaterial color={shirt} />
         </mesh>
         {sleeveCuffColor !== shirt && (
           <mesh position={[0, -0.43, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.112, 0.024, 6, 18]} />
+            <torusGeometry args={[isGirl ? 0.1 : 0.112, 0.024, 6, 16]} />
             <ClayMaterial color={sleeveCuffColor} />
           </mesh>
         )}
         <mesh castShadow position={[0, -0.56, 0]}>
-          <sphereGeometry args={[0.135, 16, 12]} />
+          <sphereGeometry args={[isGirl ? 0.122 : 0.135, 14, 12]} />
           <ClayMaterial color={skin} />
         </mesh>
       </group>
-      <group ref={rightArm} position={[0.49, 1.41, 0]}>
+      <group ref={rightArm} position={[armX, 1.41, 0]}>
         <mesh castShadow position={[0, -0.27, 0]}>
-          <capsuleGeometry args={[0.115, 0.37, 6, 14]} />
+          <capsuleGeometry args={[isGirl ? 0.102 : 0.115, 0.37, 5, 12]} />
           <ClayMaterial color={shirt} />
         </mesh>
         {sleeveCuffColor !== shirt && (
           <mesh position={[0, -0.43, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.112, 0.024, 6, 18]} />
+            <torusGeometry args={[isGirl ? 0.1 : 0.112, 0.024, 6, 16]} />
             <ClayMaterial color={sleeveCuffColor} />
           </mesh>
         )}
         <mesh castShadow position={[0, -0.56, 0]}>
-          <sphereGeometry args={[0.135, 16, 12]} />
+          <sphereGeometry args={[isGirl ? 0.122 : 0.135, 14, 12]} />
           <ClayMaterial color={skin} />
         </mesh>
       </group>
@@ -327,19 +355,61 @@ export const CharacterModel = memo(function CharacterModel({
       {hairStyle === 'bob' && (
         <group>
           <mesh position={[0, 2.19, 0.25]} scale={[1.1, 0.38, 0.48]}>
-            <sphereGeometry args={[0.2, 24, 16]} />
+            <sphereGeometry args={[0.2, 20, 14]} />
             <ClayMaterial color={hair} roughness={1} />
           </mesh>
           {[-0.36, 0.36].map((x) => (
             <mesh key={x} castShadow position={[x, 1.84, -0.04]} scale={[0.55, 1.25, 0.9]}>
-              <sphereGeometry args={[0.16, 20, 16]} />
+              <sphereGeometry args={[0.16, 16, 14]} />
               <ClayMaterial color={hair} roughness={1} />
             </mesh>
           ))}
           <mesh castShadow position={[0, 1.86, -0.29]} scale={[1.35, 1.15, 0.65]}>
-            <sphereGeometry args={[0.27, 24, 18]} />
+            <sphereGeometry args={[0.27, 20, 16]} />
             <ClayMaterial color={hair} roughness={1} />
           </mesh>
+        </group>
+      )}
+
+      {hairStyle === 'ponytail' && (
+        <group>
+          <mesh position={[0, 2.18, 0.26]} scale={[1.05, 0.34, 0.46]}>
+            <sphereGeometry args={[0.19, 18, 12]} />
+            <ClayMaterial color={hair} roughness={1} />
+          </mesh>
+          <group position={coveredHead ? [0, 1.98, -0.41] : [0, 2.16, -0.37]}>
+            <mesh rotation={[Math.PI / 5, 0, 0]}>
+              <torusGeometry args={[0.09, 0.022, 6, 16]} />
+              <ClayMaterial color={accent} />
+            </mesh>
+            <mesh castShadow position={[0, -0.1, -0.11]} rotation={[-0.38, 0, 0]} scale={[0.85, 1.45, 0.95]}>
+              <sphereGeometry args={[0.145, 16, 12]} />
+              <ClayMaterial color={hair} roughness={1} />
+            </mesh>
+          </group>
+        </group>
+      )}
+
+      {hairStyle === 'pigtails' && (
+        <group>
+          {[-0.12, 0.12].map((x) => (
+            <mesh key={x} position={[x, 2.18, 0.25]} scale={[0.72, 0.35, 0.45]}>
+              <sphereGeometry args={[0.16, 16, 12]} />
+              <ClayMaterial color={hair} roughness={1} />
+            </mesh>
+          ))}
+          {[-0.41, 0.41].map((x) => (
+            <group key={x} position={[x, coveredHead ? 1.92 : 2.02, -0.08]}>
+              <mesh rotation={[0, Math.PI / 2, 0]}>
+                <torusGeometry args={[0.075, 0.02, 6, 14]} />
+                <ClayMaterial color={accent} />
+              </mesh>
+              <mesh castShadow position={[x < 0 ? -0.09 : 0.09, -0.07, 0]} rotation={[0, 0, x < 0 ? 0.35 : -0.35]} scale={[0.85, 1.35, 0.9]}>
+                <sphereGeometry args={[0.13, 14, 12]} />
+                <ClayMaterial color={hair} roughness={1} />
+              </mesh>
+            </group>
+          ))}
         </group>
       )}
 
@@ -347,19 +417,25 @@ export const CharacterModel = memo(function CharacterModel({
       {[-0.135, 0.135].map((x) => (
         <group key={x} position={[x, 1.89, 0.36]}>
           <mesh>
-            <sphereGeometry args={[0.044, 18, 14]} />
+            <sphereGeometry args={[0.044, 16, 12]} />
             <meshStandardMaterial color="#24343A" roughness={0.28} />
           </mesh>
           <mesh position={[0.013, 0.015, 0.036]}>
-            <sphereGeometry args={[0.012, 10, 8]} />
+            <sphereGeometry args={[0.012, 8, 8]} />
             <meshBasicMaterial color="#FFFFFF" />
           </mesh>
+          {isGirl && (
+            <mesh position={[x < 0 ? -0.042 : 0.042, 0.03, 0.012]} rotation={[0, 0, x < 0 ? -0.45 : 0.45]}>
+              <boxGeometry args={[0.036, 0.011, 0.014]} />
+              <meshStandardMaterial color="#24343A" roughness={0.5} />
+            </mesh>
+          )}
         </group>
       ))}
       {[-0.235, 0.235].map((x) => (
         <mesh key={x} position={[x, 1.76, 0.335]} scale={[1, 0.55, 0.28]}>
-          <sphereGeometry args={[0.065, 18, 12]} />
-          <meshStandardMaterial color={blush} transparent opacity={0.42} roughness={1} />
+          <sphereGeometry args={[0.065, 14, 10]} />
+          <meshStandardMaterial color={blush} transparent opacity={isGirl ? 0.54 : 0.42} roughness={1} />
         </mesh>
       ))}
       <mesh position={[0, 1.79, 0.397]} scale={[0.8, 1, 0.65]}>
