@@ -161,6 +161,7 @@ export function MissionDialog({
 <Button
               className="mt-6 w-full"
               size="lg"
+              data-remote-ok="true"
               onClick={() => completed ? onClose() : complete(100)}
               disabled={submitting || (!completed && !atLocation)}
             >
@@ -209,7 +210,7 @@ export function MissionDialog({
                 <strong>Sistem lengkap!</strong> Masukan menjadi keluaran melalui proses. Ketiga tahap ini mengubah data mentah menjadi informasi berguna.
               </div>
             ) : null}
-            <Button className="mt-6 w-full" size="lg" disabled={!allIpoFound || submitting} onClick={() => complete(100, ['input', 'process', 'output'])}>
+            <Button className="mt-6 w-full" size="lg" data-remote-ok="true" disabled={!allIpoFound || submitting} onClick={() => complete(100, ['input', 'process', 'output'])}>
               {allIpoFound ? (submitting ? 'Menyimpan progres…' : 'Selesaikan Misi IPO') : `Temukan ${3 - ipoFound.size} stasiun lagi`}
               {allIpoFound && <CheckCircle2 size={18} />}
             </Button>
@@ -263,7 +264,7 @@ export function MissionDialog({
                     <div className={`rounded-2xl p-4 text-sm leading-6 ${selectedAnswer === question.answer ? 'bg-green-50 text-green-800' : 'bg-[#FFF5E7] text-[#82531B]'}`}>
                       <strong>{selectedAnswer === question.answer ? 'Benar! ' : 'Belum tepat. '}</strong>{question.explanation}
                     </div>
-                    <Button className="mt-4 w-full" onClick={nextQuestion}>
+                    <Button className="mt-4 w-full" data-remote-ok="true" onClick={nextQuestion}>
                       {questionIndex === quizQuestions.length - 1 ? 'Lihat hasil' : 'Pertanyaan berikutnya'} <ChevronRight size={18} />
                     </Button>
                   </motion.div>
@@ -282,10 +283,11 @@ export function MissionDialog({
                 </div>
                 <p className="mx-auto max-w-md text-xs leading-5 text-teal-dark/55">Skor dan penyelesaianmu disimpan ke papan peringkat NEXORA. Kunjungi kembali zona ini kapan saja untuk meningkatkan pengetahuanmu.</p>
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                  <Button variant="secondary" onClick={() => { setQuestionIndex(0); setSelectedAnswer(null); setCorrectAnswers(0); setFinished(false); }}><RotateCcw size={16} /> Ulangi kuis</Button>
+                  <Button variant="secondary" data-remote-cancel="true" onClick={() => { setQuestionIndex(0); setSelectedAnswer(null); setCorrectAnswers(0); setFinished(false); }}><RotateCcw size={16} /> Ulangi kuis</Button>
                   <Button
                     className="flex-1"
                     size="lg"
+                    data-remote-ok="true"
                     disabled={submitting || (!completed && !atLocation)}
                     onClick={() => completed && !atLocation ? onClose() : complete(score)}
                   >

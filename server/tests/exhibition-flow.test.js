@@ -98,6 +98,11 @@ test('NEXORA exhibition flow persists player, controller, mission, inventory, an
     assert.equal(input.y, 0.9);
     assert.equal(input.jump, true);
     assert.equal(input.run, true);
+
+    const uiForwarded = new Promise((resolve) => desktop.on('controller:ui', resolve));
+    controller.emit('controller:ui', { action: 'ok' });
+    const uiEvent = await uiForwarded;
+    assert.equal(uiEvent.action, 'ok');
   });
 
   await t.test('requires all IPO evidence and saves mission completion once', async () => {

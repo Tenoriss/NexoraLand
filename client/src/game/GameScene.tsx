@@ -22,6 +22,7 @@ export interface CameraControl {
   pitch: number;
   distance: number;
   mode: CameraMode;
+  fov?: number;
 }
 
 export function getDefaultCameraYaw(spawn: [number, number]): number {
@@ -242,6 +243,15 @@ const Player = memo(function Player({
       onEmoteStop?.();
     }
 
+    const targetFov = cameraRef.current.fov ?? 48;
+    if ('isPerspectiveCamera' in camera && camera instanceof THREE.PerspectiveCamera) {
+      const nextFov = THREE.MathUtils.damp(camera.fov, targetFov, 14, delta);
+      if (Math.abs(camera.fov - nextFov) > 0.02) {
+        camera.fov = nextFov;
+        camera.updateProjectionMatrix();
+      }
+    }
+
     if (isFpp) {
       prevCameraMode.current = 'fpp';
       _camTarget.set(position.x, position.y + 1.12, position.z);
@@ -354,7 +364,7 @@ export const GameScene = memo(function GameScene({
   const region = getRegionContent(regionId);
   const initialYaw = getDefaultCameraYaw(spawn);
   const initialPitch = 0.34;
-  const initialDistance = 8;
+  const initialDistance = 9.8;
   const initialCamX = spawn[0] + Math.sin(initialYaw) * Math.cos(initialPitch) * initialDistance;
   const initialCamY = 1.9 + Math.sin(initialPitch) * initialDistance;
   const initialCamZ = spawn[1] + Math.cos(initialYaw) * Math.cos(initialPitch) * initialDistance;

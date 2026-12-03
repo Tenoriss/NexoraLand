@@ -109,6 +109,17 @@ export function attachSocketServer(httpServer, corsOrigin = true) {
       socket.to(roomName(context.sessionId)).emit('controller:input', input);
     });
 
+    socket.on('controller:ui', (payload = {}) => {
+      const context = socket.data.nexora;
+      if (!context || context.role !== 'controller') return;
+      const live = liveSessions.get(context.sessionId);
+      if (!live || live.controllerSocketId !== socket.id) return;
+      const action = ['ok', 'cancel', 'exit'].includes(payload.action) ? payload.action : null;
+      if (!action) return;
+      live.lastActivity = Date.now();
+      socket.to(roomName(context.sessionId)).emit('controller:ui', { action, sentAt: Date.now() });
+    });
+
     socket.on('session:end', (_, acknowledge) => {
       const context = socket.data.nexora;
       if (!context) return;

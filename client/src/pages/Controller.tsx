@@ -1,6 +1,6 @@
 import { ComponentType, useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { ArrowUp, Cable, Gamepad2, Hand, Link2, Maximize, Pause, Play, Radio, RotateCcw, Smartphone, Unplug, Wifi, WifiOff, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowUp, Cable, Check, Gamepad2, Hand, Link2, LogOut, Maximize, Pause, Play, Radio, RotateCcw, Smartphone, Unplug, Wifi, WifiOff, X, Zap, type LucideIcon } from 'lucide-react';
 import { Button, Logo } from '../components/ui';
 import { useToast } from '../components/ui';
 import { LandscapeGate } from '../components/LandscapeGate';
@@ -136,6 +136,7 @@ export default function Controller() {
   const [playerName, setPlayerName] = useState('');
   const [desktopConnected, setDesktopConnected] = useState(false);
   const [runHeld, setRunHeld] = useState(false);
+  const [lastUiTap, setLastUiTap] = useState<'ok' | 'cancel' | 'exit' | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const inputRef = useRef({ x: 0, y: 0, jump: false, run: false, interact: false });
   const sequence = useRef(0);
@@ -262,6 +263,13 @@ export default function Controller() {
     sendInput();
   }
 
+  function sendUiAction(action: 'ok' | 'cancel' | 'exit') {
+    setLastUiTap(action);
+    window.setTimeout(() => setLastUiTap((current) => (current === action ? null : current)), 180);
+    if (!socketRef.current?.connected || !joined.current) return;
+    socketRef.current.emit('controller:ui', { action });
+  }
+
   function parseManualLink() {
     try {
       const url = new URL(manualLink);
@@ -374,6 +382,46 @@ export default function Controller() {
 
       <main className="controller-main relative z-10 flex flex-1 items-center justify-around gap-3 px-5 py-6 sm:px-12">
         <Joystick onChange={setMovement} />
+
+        <div className="controller-ui-buttons flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/5 p-2.5 backdrop-blur-sm">
+          <span className="font-mono text-[7px] uppercase tracking-[.22em] text-white/40">Menu Layar</span>
+          <button
+            type="button"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              sendUiAction('ok');
+            }}
+            onContextMenu={(event) => event.preventDefault()}
+            className={`controller-surface flex min-w-[5.5rem] items-center justify-center gap-1.5 rounded-xl border-2 border-white/30 bg-lime px-3 py-2.5 text-xs font-extrabold text-teal-dark shadow-lg transition-transform ${lastUiTap === 'ok' ? 'scale-90 brightness-110' : ''}`}
+            aria-label="OKE / Konfirmasi di layar"
+          >
+            <Check size={15} strokeWidth={2.8} /> OKE
+          </button>
+          <button
+            type="button"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              sendUiAction('cancel');
+            }}
+            onContextMenu={(event) => event.preventDefault()}
+            className={`controller-surface flex min-w-[5.5rem] items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3 py-2 text-[11px] font-bold text-white shadow transition-transform ${lastUiTap === 'cancel' ? 'scale-90 bg-white/25' : ''}`}
+            aria-label="Batal di layar"
+          >
+            <X size={14} strokeWidth={2.6} /> Batal
+          </button>
+          <button
+            type="button"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              sendUiAction('exit');
+            }}
+            onContextMenu={(event) => event.preventDefault()}
+            className={`controller-surface flex min-w-[5.5rem] items-center justify-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/35 px-3 py-2 text-[11px] font-bold text-red-100 shadow transition-transform ${lastUiTap === 'exit' ? 'scale-90 bg-red-500/55' : ''}`}
+            aria-label="Exit / Tutup dialog di layar"
+          >
+            <LogOut size={13} strokeWidth={2.5} /> Exit
+          </button>
+        </div>
 
         <div className="action-group flex flex-col items-center gap-5">
           <div className="flex items-end gap-4">

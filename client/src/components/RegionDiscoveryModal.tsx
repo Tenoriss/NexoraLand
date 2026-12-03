@@ -112,9 +112,9 @@ export function RegionDiscoveryModal({
 
         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
           {selected !== null && !correct && (
-            <Button variant="secondary" onClick={() => setSelected(null)}><RotateCcw size={16} /> Coba lagi</Button>
+            <Button variant="secondary" data-remote-cancel="true" onClick={() => setSelected(null)}><RotateCcw size={16} /> Coba lagi</Button>
           )}
-          <Button className="flex-1" onClick={onClose}>
+          <Button className="flex-1" data-remote-ok="true" onClick={onClose}>
             {completed ? 'Lanjutkan menjelajah' : 'Tutup dan jelajahi'} <BookOpen size={17} />
           </Button>
         </div>

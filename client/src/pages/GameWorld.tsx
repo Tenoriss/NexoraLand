@@ -69,6 +69,12 @@ const REGION_SPAWNS: Record<string, [number, number]> = {
   ruby: [7, 12],
 };
 
+const ZOOM_PRESETS: Record<2 | 4 | 8, { distance: number; tppFov: number; fppFov: number }> = {
+  2: { distance: 9.8, tppFov: 50, fppFov: 52 },
+  4: { distance: 6.6, tppFov: 42, fppFov: 34 },
+  8: { distance: 4.2, tppFov: 32, fppFov: 22 },
+};
+
 const EMOTES: { id: EmoteId; label: string; icon: typeof Hand }[] = [
   { id: 'wave', label: 'Melambai', icon: Hand },
   { id: 'dance', label: 'Joget Pulau', icon: Music },
@@ -101,17 +107,19 @@ export default function GameWorld() {
   const regionInteractables = useMemo(() => getRegionInteractables(regionId), [regionId]);
   const region = typeof location.state?.region === 'string' ? location.state.region : regionContent.name;
   const inputRef = useRef<ControllerInput>({ ...emptyInput });
-  const cameraRef = useRef<CameraControl>({ yaw: getDefaultCameraYaw(spawn), pitch: 0.34, distance: 8, mode: 'tpp' });
+  const cameraRef = useRef<CameraControl>({ yaw: getDefaultCameraYaw(spawn), pitch: 0.34, distance: 9.8, mode: 'tpp', fov: 50 });
   const emoteRef = useRef<{ name: EmoteId | null; startedAt: number }>({ name: null, startedAt: 0 });
   const inputEnabled = useRef(true);
   const dragging = useRef(false);
   const lastPointer = useRef({ x: 0, y: 0 });
   const socketRef = useRef<Socket | null>(null);
+  const remoteUiHandlerRef = useRef<(action: 'ok' | 'cancel' | 'exit') => void>(() => {});
   const sessionRetry = useRef(false);
   const nearestRef = useRef<string | null>(null);
   const announcedRegion = useRef('');
   const [nearest, setNearest] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>('tpp');
+  const [zoomLevel, setZoomLevel] = useState<2 | 4 | 8 | null>(2);
   const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
   const [activeEmote, setActiveEmote] = useState<EmoteId | null>(null);
   const [controllerConnected, setControllerConnected] = useState(false);
@@ -356,6 +364,9 @@ export default function GameWorld() {
     socket.on('controller:input', (input: ControllerInput) => {
       inputRef.current = input;
     });
+    socket.on('controller:ui', (payload: { action?: 'ok' | 'cancel' | 'exit' }) => {
+      if (payload?.action) remoteUiHandlerRef.current(payload.action);
+    });
     socket.on('session:error', ({ message }) => notify(message, 'error'));
 
     return () => {
@@ -437,14 +448,76 @@ export default function GameWorld() {
     }
   }
 
+  const applyZoomPreset = useCallback((level: 2 | 4 | 8) => {
+    const preset = ZOOM_PRESETS[level];
+    cameraRef.current.distance = preset.distance;
+    cameraRef.current.fov = cameraRef.current.mode === 'fpp' ? preset.fppFov : preset.tppFov;
+    setZoomLevel(level);
+  }, []);
+
   const toggleCameraMode = useCallback(() => {
     setCameraMode((current) => {
       const next: CameraMode = current === 'tpp' ? 'fpp' : 'tpp';
       cameraRef.current.mode = next;
       cameraRef.current.pitch = next === 'fpp' ? 0.04 : 0.34;
+      const preset = ZOOM_PRESETS[zoomLevel || 2];
+      cameraRef.current.fov = next === 'fpp' ? preset.fppFov : preset.tppFov;
       return next;
     });
+  }, [zoomLevel]);
+
+  const closeAllOverlays = useCallback(() => {
+    setActiveMission(null);
+    setDiscoveryOpen(false);
+    setInventoryOpen(false);
+    setJournalOpen(false);
+    setPairingOpen(false);
+    setEmoteMenuOpen(false);
   }, []);
+
+  remoteUiHandlerRef.current = (action: 'ok' | 'cancel' | 'exit') => {
+    if (action === 'exit') {
+      closeAllOverlays();
+      return;
+    }
+
+    const dialog = document.querySelector('[role="dialog"]');
+    if (action === 'cancel') {
+      const cancelBtn = dialog?.querySelector<HTMLButtonElement>('[data-remote-cancel="true"]:not(:disabled)');
+      if (cancelBtn) {
+        cancelBtn.click();
+        return;
+      }
+      closeAllOverlays();
+      return;
+    }
+
+    // action === 'ok'
+    if (dialog) {
+      const okBtn = dialog.querySelector<HTMLButtonElement>('[data-remote-ok="true"]:not(:disabled)');
+      if (okBtn) {
+        okBtn.click();
+        return;
+      }
+      if (pairingOpen || inventoryOpen || journalOpen) {
+        closeAllOverlays();
+        return;
+      }
+      const closeBtn = dialog.querySelector<HTMLButtonElement>('button[aria-label="Tutup dialog"]');
+      if (closeBtn) {
+        closeBtn.click();
+        return;
+      }
+      return;
+    }
+
+    if (emoteMenuOpen) {
+      setEmoteMenuOpen(false);
+      return;
+    }
+
+    handleInteract();
+  };
 
   const triggerEmote = useCallback((id: EmoteId | null) => {
     if (!id || emoteRef.current.name === id) {
@@ -530,7 +603,9 @@ export default function GameWorld() {
       onPointerCancel={() => { dragging.current = false; }}
       onWheel={(event) => {
         if (cameraRef.current.mode === 'fpp') return;
-        cameraRef.current.distance = Math.max(4.2, Math.min(13.5, cameraRef.current.distance + event.deltaY * 0.005));
+        cameraRef.current.distance = Math.max(4.0, Math.min(13.5, cameraRef.current.distance + event.deltaY * 0.005));
+        cameraRef.current.fov = 48;
+        setZoomLevel(null);
       }}
     >
       <GameErrorBoundary>
@@ -578,6 +653,20 @@ export default function GameWorld() {
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
+            <div className="flex items-center rounded-2xl bg-white/95 p-1 shadow-soft" role="group" aria-label="Zoom kamera">
+              {([2, 4, 8] as const).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => applyZoomPreset(level)}
+                  className={`rounded-xl px-2 py-1.5 font-mono text-[10px] font-bold transition ${zoomLevel === level ? 'bg-teal text-white' : 'text-teal-dark/65 hover:bg-teal-mist/70'}`}
+                  title={`Atur zoom ${level}x`}
+                  aria-label={`Zoom ${level}x`}
+                >
+                  {level}x
+                </button>
+              ))}
+            </div>
             <button
               onClick={toggleCameraMode}
               className={`game-hud-button ${cameraMode === 'fpp' ? '!bg-teal !text-white' : ''}`}
