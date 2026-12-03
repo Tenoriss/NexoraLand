@@ -4,7 +4,7 @@ import { Physics, RigidBody, CapsuleCollider, RapierRigidBody } from '@react-thr
 import * as THREE from 'three';
 import { CharacterConfig } from '../lib/api';
 import { CharacterModel, EmoteId } from './CharacterModel';
-import { Island, nearestInteractable } from './Island';
+import { Island, getRegionCameraObstacles, nearestInteractable } from './Island';
 import { getRegionContent } from './regions';
 
 export interface ControllerInput {
@@ -27,14 +27,6 @@ export interface CameraControl {
 export function getDefaultCameraYaw(spawn: [number, number]): number {
   return Math.atan2(spawn[0], spawn[1]);
 }
-
-const CAMERA_OBSTACLES: ReadonlyArray<{ x: number; z: number; r: number }> = [
-  { x: 0, z: 1, r: 2.9 },
-  { x: 9, z: -4, r: 1.9 },
-  { x: 9, z: 4, r: 1.9 },
-  { x: 0, z: 9, r: 1.9 },
-  { x: -9, z: 4, r: 2.6 },
-];
 
 const emptyInput: ControllerInput = { x: 0, y: 0, jump: false, run: false, interact: false };
 
@@ -278,7 +270,7 @@ const Player = memo(function Player({
       const cosPitch = Math.cos(pitch);
       const sinPitch = Math.sin(pitch);
 
-      for (const obs of CAMERA_OBSTACLES) {
+      for (const obs of getRegionCameraObstacles(regionId)) {
         const camX = smoothedTarget.current.x + Math.sin(yaw) * cosPitch * distance;
         const camZ = smoothedTarget.current.z + Math.cos(yaw) * cosPitch * distance;
         const camY = smoothedTarget.current.y + 0.35 + sinPitch * distance;

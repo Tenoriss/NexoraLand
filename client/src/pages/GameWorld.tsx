@@ -39,7 +39,7 @@ import { useGame } from '../context/GameContext';
 import { api, Mission, UsbControllerResult, UsbDevice } from '../lib/api';
 import { CameraControl, CameraMode, ControllerInput, emptyInput, GameScene, getDefaultCameraYaw } from '../game/GameScene';
 import { EmoteId } from '../game/CharacterModel';
-import { INTERACTABLES } from '../game/Island';
+import { getRegionInteractables } from '../game/Island';
 import { MissionDialog } from '../components/MissionDialog';
 import { InventoryModal } from '../components/InventoryModal';
 import { GameErrorBoundary } from '../components/GameErrorBoundary';
@@ -98,6 +98,7 @@ export default function GameWorld() {
     [location.state?.spawn, regionId],
   );
   const regionContent = getRegionContent(regionId);
+  const regionInteractables = useMemo(() => getRegionInteractables(regionId), [regionId]);
   const region = typeof location.state?.region === 'string' ? location.state.region : regionContent.name;
   const inputRef = useRef<ControllerInput>({ ...emptyInput });
   const cameraRef = useRef<CameraControl>({ yaw: getDefaultCameraYaw(spawn), pitch: 0.34, distance: 8, mode: 'tpp' });
@@ -391,7 +392,7 @@ export default function GameWorld() {
       setDiscoveryOpen(true);
       return;
     }
-    const target = INTERACTABLES[nearestRef.current as keyof typeof INTERACTABLES];
+    const target = regionInteractables[nearestRef.current as keyof typeof regionInteractables];
     if (!target) return;
     const mission = missions.find((item) => item.mission_code === target.mission);
     if (!mission) {
@@ -410,7 +411,7 @@ export default function GameWorld() {
     } else {
       openMission(mission, null, true);
     }
-  }, [missions, modalOpen, notify, openMission, player]);
+  }, [missions, modalOpen, notify, openMission, player, regionInteractables]);
 
   async function completeMission(mission: Mission, score: number, evidence?: string[]) {
     if (!player) return;
@@ -501,7 +502,7 @@ export default function GameWorld() {
   const nearestLabel = nearest === 'discovery'
     ? `${regionContent.discoveryName} · E`
     : nearest
-      ? INTERACTABLES[nearest as keyof typeof INTERACTABLES]?.label
+      ? regionInteractables[nearest as keyof typeof regionInteractables]?.label
       : null;
 
   return (
