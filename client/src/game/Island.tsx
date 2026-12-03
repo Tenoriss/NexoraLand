@@ -1,3 +1,5 @@
+import { memo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -108,6 +110,14 @@ function Building({ position, color, roof, label }: { position: [number, number,
 }
 
 function InfoCenter() {
+  const crystalRef = useRef<THREE.Mesh>(null);
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
+    if (crystalRef.current) {
+      crystalRef.current.rotation.y += delta * 0.9;
+      crystalRef.current.position.y = 1.78 + Math.sin(state.clock.elapsedTime * 2) * 0.08;
+    }
+  });
   return (
     <group position={[0, 0, -8]}>
       <Building position={[0, 0, 0]} color="#F4E8C8" roof="#00687A" label="Information Center" />
@@ -116,7 +126,7 @@ function InfoCenter() {
           <cylinderGeometry args={[0.75, 0.9, 1.5, 6]} />
           <meshStandardMaterial color="#00A7C4" flatShading />
         </mesh>
-        <mesh position={[0, 1.75, 0]} rotation={[0, 0, Math.PI / 4]}>
+        <mesh ref={crystalRef} position={[0, 1.78, 0]} rotation={[0, 0, Math.PI / 4]}>
           <octahedronGeometry args={[0.48]} />
           <meshStandardMaterial color="#C1F283" emissive="#00A7C4" emissiveIntensity={0.35} flatShading />
         </mesh>
@@ -162,6 +172,14 @@ function IpoStation({ position, kind }: { position: [number, number, number]; ki
 }
 
 function CyberZone() {
+  const coreRef = useRef<THREE.Mesh>(null);
+  useFrame((_, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
+    if (coreRef.current) {
+      coreRef.current.rotation.y -= delta * 0.65;
+      coreRef.current.rotation.x += delta * 0.25;
+    }
+  });
   return (
     <group position={[-9, 0, 4]}>
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
@@ -177,7 +195,7 @@ function CyberZone() {
           </mesh>
         );
       })}
-      <mesh castShadow position={[0, 0.9, 0]}>
+      <mesh ref={coreRef} castShadow position={[0, 0.9, 0]}>
         <octahedronGeometry args={[0.9]} />
         <meshStandardMaterial color="#C1F283" emissive="#426905" emissiveIntensity={0.35} wireframe />
       </mesh>
@@ -189,13 +207,21 @@ function CyberZone() {
 function RegionBeacon({ regionId }: { regionId: string }) {
   const region = getRegionContent(regionId);
   const [x, z] = region.discoveryPosition;
+  const beaconRef = useRef<THREE.Mesh>(null);
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
+    if (beaconRef.current) {
+      beaconRef.current.rotation.y += delta * 0.85;
+      beaconRef.current.position.y = 1.48 + Math.sin(state.clock.elapsedTime * 2.2 + 1) * 0.08;
+    }
+  });
   return (
     <group position={[x, 0, z]}>
       <mesh castShadow receiveShadow position={[0, 0.35, 0]}>
         <cylinderGeometry args={[0.85, 1, 0.7, 8]} />
         <meshStandardMaterial color="#E7D8B5" flatShading />
       </mesh>
-      <mesh castShadow position={[0, 1.45, 0]} rotation={[0, Math.PI / 4, 0]}>
+      <mesh ref={beaconRef} castShadow position={[0, 1.48, 0]} rotation={[0, Math.PI / 4, 0]}>
         <octahedronGeometry args={[0.52]} />
         <meshStandardMaterial color={region.theme.cliff} emissive={region.theme.cliff} emissiveIntensity={0.28} flatShading />
       </mesh>
@@ -321,13 +347,17 @@ function PathBetween({ from, to, width = 1.5 }: { from: [number, number]; to: [n
   );
 }
 
-export function Island({ regionId = 'caldera' }: { regionId?: string }) {
+export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?: string }) {
   const region = getRegionContent(regionId);
   return (
     <group>
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.25, 0]}>
         <planeGeometry args={[180, 180]} />
         <meshStandardMaterial color={region.theme.water} transparent opacity={0.92} roughness={0.35} metalness={0.05} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.21, 0]}>
+        <ringGeometry args={[21.7, 23.4, 24]} />
+        <meshBasicMaterial color="#E8F7F9" transparent opacity={0.42} />
       </mesh>
       <mesh receiveShadow position={[0, -1, 0]}>
         <cylinderGeometry args={[20, 21.5, 2, 12]} />
@@ -401,7 +431,7 @@ export function Island({ regionId = 'caldera' }: { regionId?: string }) {
       </RigidBody>
     </group>
   );
-}
+});
 
 export function nearestInteractable(position: THREE.Vector3, regionId = 'caldera') {
   let nearest: { id: string; distance: number } | null = null;

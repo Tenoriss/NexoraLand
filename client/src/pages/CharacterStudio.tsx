@@ -147,19 +147,45 @@ export default function CharacterStudio() {
               <Badge className="bg-white/80">Edisi claymorphism</Badge>
               <Badge>{styles.find((style) => style.id === config.style)?.name || 'Pelopor'}</Badge>
             </div>
-            <Canvas shadows camera={{ position: [3.4, 2.6, 4.7], fov: 40 }} dpr={[1, 1.7]}>
+            <Canvas
+              shadows
+              camera={{ position: [3.4, 2.6, 4.7], fov: 40 }}
+              dpr={[1, 1.5]}
+              gl={{ antialias: true, powerPreference: 'high-performance' }}
+            >
               <ambientLight intensity={1.55} />
-              <directionalLight castShadow position={[4, 7, 5]} intensity={1.9} color="#FFF4E2" shadow-mapSize={[1024, 1024]} shadow-radius={5} />
+              <directionalLight castShadow position={[4, 7, 5]} intensity={1.9} color="#FFF4E2" shadow-mapSize={[512, 512]} />
               <directionalLight position={[-4, 3, -3]} intensity={0.45} color="#DCD2FF" />
               <group position={[0, -1.05, 0]}>
                 <CharacterModel config={config} />
               </group>
               <mesh receiveShadow position={[0, -1.18, 0]}>
-                <cylinderGeometry args={[1.6, 1.72, 0.25, 48]} />
+                <cylinderGeometry args={[1.6, 1.72, 0.25, 36]} />
                 <meshStandardMaterial color="#B7A7D9" roughness={1} metalness={0} />
               </mesh>
-              <ContactShadows position={[0, -1.05, 0]} opacity={0.28} scale={7} blur={3.5} far={4} color="#66557F" />
-              <OrbitControls enablePan={false} minDistance={3.5} maxDistance={7} minPolarAngle={Math.PI / 4} maxPolarAngle={Math.PI / 1.85} autoRotate autoRotateSpeed={1.2} target={[0, 0.75, 0]} />
+              <ContactShadows
+                key={`${config.style}-${activeHairStyle}-${activeHatStyle}`}
+                frames={1}
+                resolution={256}
+                position={[0, -1.05, 0]}
+                opacity={0.28}
+                scale={7}
+                blur={2.8}
+                far={4}
+                color="#66557F"
+              />
+              <OrbitControls
+                enablePan={false}
+                enableDamping
+                dampingFactor={0.08}
+                minDistance={3.5}
+                maxDistance={7}
+                minPolarAngle={Math.PI / 4}
+                maxPolarAngle={Math.PI / 1.85}
+                autoRotate
+                autoRotateSpeed={1.0}
+                target={[0, 0.75, 0]}
+              />
             </Canvas>
             <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-teal-dark/85 px-5 py-2 text-center text-white backdrop-blur">
               <p className="font-display text-xl leading-none">{player!.player_name}</p>

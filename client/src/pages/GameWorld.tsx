@@ -56,7 +56,10 @@ export default function GameWorld() {
   const location = useLocation();
   const navigate = useNavigate();
   const { notify } = useToast();
-  const spawn = (location.state?.spawn || [0, 13]) as [number, number];
+  const spawn = useMemo(
+    () => (location.state?.spawn || [0, 13]) as [number, number],
+    [location.state?.spawn],
+  );
   const regionId = typeof location.state?.regionId === 'string' ? location.state.regionId : 'caldera';
   const regionContent = getRegionContent(regionId);
   const region = typeof location.state?.region === 'string' ? location.state.region : regionContent.name;
@@ -410,6 +413,13 @@ export default function GameWorld() {
     return () => window.removeEventListener('keydown', keyHandler);
   }, []);
 
+  const handleNearestChange = useCallback((id: string | null) => {
+    nearestRef.current = id;
+    setNearest((prev) => (prev === id ? prev : id));
+  }, []);
+
+  const noopPosition = useCallback(() => {}, []);
+
   const completedCount = useMemo(() => missions.filter((mission) => mission.player_status === 'completed').length, [missions]);
   const nearestLabel = nearest === 'discovery'
     ? `${regionContent.discoveryName} · E`
@@ -447,8 +457,8 @@ export default function GameWorld() {
           inputRef={inputRef}
           cameraRef={cameraRef}
           inputRefEnabled={inputEnabled}
-          onPosition={() => {}}
-          onNearest={(id) => { nearestRef.current = id; setNearest(id); }}
+          onPosition={noopPosition}
+          onNearest={handleNearestChange}
           onInteract={handleInteract}
           regionId={regionId}
         />

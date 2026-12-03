@@ -1,4 +1,4 @@
-import { MutableRefObject, useEffect, useRef, useState } from 'react';
+import { memo, MutableRefObject, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Physics, RigidBody, CapsuleCollider, RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -23,7 +23,14 @@ export interface CameraControl {
 
 const emptyInput: ControllerInput = { x: 0, y: 0, jump: false, run: false, interact: false };
 
-function Player({
+const _forwardVec = new THREE.Vector3();
+const _rightVec = new THREE.Vector3();
+const _moveDir = new THREE.Vector3();
+const _playerPos = new THREE.Vector3();
+const _camTarget = new THREE.Vector3();
+const _camDesired = new THREE.Vector3();
+
+const Player = memo(function Player({
   config,
   spawn,
   inputRef,
@@ -52,6 +59,7 @@ function Player({
   const previousJump = useRef(false);
   const previousControllerInteract = useRef(false);
   const nearest = useRef<string | null>(null);
+  const smoothedTarget = useRef(new THREE.Vector3(spawn[0], 1.5, spawn[1]));
   const [movement, setMovement] = useState({ moving: false, running: false });
   const { camera } = useThree();
 
@@ -75,7 +83,8 @@ function Player({
     };
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame((_, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     const body = rigidBody.current;
     if (!body) return;
     const enabled = inputRefEnabled.current;
@@ -94,10 +103,10 @@ function Player({
     }
 
     const yaw = cameraRef.current.yaw;
-    const forwardVector = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    const rightVector = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const direction = forwardVector.multiplyScalar(forward).add(rightVector.multiplyScalar(side));
-    if (direction.lengthSq() > 1) direction.normalize();
+    _forwardVec.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    _rightVec.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    _moveDir.copy(_forwardVec).multiplyScalar(forward).addScaledVector(_rightVec, side);
+    if (_moveDir.lengthSq() > 1) _moveDir.normalize();
 
     const running = enabled && (Boolean(controller.run) || Boolean(keys.current.ShiftLeft || keys.current.ShiftRight));
     const speed = running ? 7 : 4.25;
@@ -112,32 +121,37 @@ function Player({
     }
     keyboardJump.current = false;
 
-    body.setLinvel(
-      {
-        x: THREE.MathUtils.damp(velocity.x, direction.x * speed, 12, delta),
-        y: nextYVelocity,
-        z: THREE.MathUtils.damp(velocity.z, direction.z * speed, 12, delta),
-      },
-      true,
-    );
+    let vx = THREE.MathUtils.damp(velocity.x, _moveDir.x * speed, 12, delta);
+    let vz = THREE.MathUtils.damp(velocity.z, _moveDir.z * speed, 12, delta);
 
-    if (direction.lengthSq() > 0.02 && model.current) {
-      const targetRotation = Math.atan2(direction.x, direction.z);
+    const radius = Math.hypot(translation.x, translation.z);
+    if (radius > 18.0) {
+      const nx = translation.x / radius;
+      const nz = translation.z / radius;
+      const radialOut = vx * nx + vz * nz;
+      if (radialOut > 0) {
+        vx -= radialOut * nx;
+        vz -= radialOut * nz;
+      }
+      if (radius > 18.8) {
+        const scale = 18.8 / radius;
+        body.setTranslation({ x: translation.x * scale, y: translation.y, z: translation.z * scale }, true);
+      }
+    }
+
+    body.setLinvel({ x: vx, y: nextYVelocity, z: vz }, true);
+
+    if (_moveDir.lengthSq() > 0.02 && model.current) {
+      const targetRotation = Math.atan2(_moveDir.x, _moveDir.z);
       const current = model.current.rotation.y;
       const difference = Math.atan2(Math.sin(targetRotation - current), Math.cos(targetRotation - current));
-      model.current.rotation.y = current + difference * Math.min(1, delta * 12);
+      model.current.rotation.y = current + difference * (1 - Math.exp(-14 * delta));
     }
 
     const position = body.translation();
-    const radius = Math.hypot(position.x, position.z);
-    if (radius > 18.5) {
-      const scale = 18.5 / radius;
-      body.setTranslation({ x: position.x * scale, y: position.y, z: position.z * scale }, true);
-    }
-
-    const playerPosition = new THREE.Vector3(position.x, position.y, position.z);
-    onPosition(playerPosition);
-    const nextNearest = nearestInteractable(playerPosition, regionId);
+    _playerPos.set(position.x, position.y, position.z);
+    onPosition(_playerPos);
+    const nextNearest = nearestInteractable(_playerPos, regionId);
     if (nextNearest !== nearest.current) {
       nearest.current = nextNearest;
       onNearest(nextNearest);
@@ -148,20 +162,21 @@ function Player({
     if (enabled && (keyboardInteract.current || controllerInteract)) onInteract();
     keyboardInteract.current = false;
 
-    const movingNow = direction.lengthSq() > 0.03 && grounded;
+    const movingNow = _moveDir.lengthSq() > 0.03 && grounded;
     if (movingNow !== movement.moving || (movingNow && running !== movement.running)) {
       setMovement({ moving: movingNow, running });
     }
 
-    const target = new THREE.Vector3(position.x, position.y + 0.8, position.z);
+    _camTarget.set(position.x, position.y + 0.8, position.z);
+    smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-16 * delta));
     const { distance, pitch } = cameraRef.current;
-    const desired = new THREE.Vector3(
-      target.x + Math.sin(yaw) * distance,
-      Math.max(1.4, target.y + 1.2 + pitch * distance),
-      target.z + Math.cos(yaw) * distance,
+    _camDesired.set(
+      smoothedTarget.current.x + Math.sin(yaw) * distance,
+      Math.max(1.4, smoothedTarget.current.y + 1.2 + pitch * distance),
+      smoothedTarget.current.z + Math.cos(yaw) * distance,
     );
-    camera.position.lerp(desired, 1 - Math.pow(0.001, delta));
-    camera.lookAt(target);
+    camera.position.lerp(_camDesired, 1 - Math.exp(-12 * delta));
+    camera.lookAt(smoothedTarget.current);
   });
 
   return (
@@ -180,9 +195,9 @@ function Player({
       </group>
     </RigidBody>
   );
-}
+});
 
-export function GameScene({
+export const GameScene = memo(function GameScene({
   config,
   spawn,
   inputRef,
@@ -205,7 +220,13 @@ export function GameScene({
 }) {
   const region = getRegionContent(regionId);
   return (
-    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 5, 20], fov: 48, near: 0.1, far: 160 }} className="canvas-container">
+    <Canvas
+      shadows
+      dpr={[1, 1.25]}
+      camera={{ position: [0, 5, 20], fov: 48, near: 0.1, far: 160 }}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      className="canvas-container"
+    >
       <color attach="background" args={[region.theme.sky]} />
       <fog attach="fog" args={[region.theme.fog, 32, 88]} />
       <hemisphereLight args={[region.theme.sky, region.theme.hemisphere, 1.6]} />
@@ -213,14 +234,14 @@ export function GameScene({
         castShadow
         position={[14, 24, 10]}
         intensity={2.2}
-        shadow-mapSize={[1536, 1536]}
+        shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-28}
         shadow-camera-right={28}
         shadow-camera-top={28}
         shadow-camera-bottom={-28}
         shadow-camera-far={70}
       />
-      <Physics gravity={[0, -20, 0]} timeStep={1 / 60}>
+      <Physics gravity={[0, -20, 0]} timeStep="vary">
         <Island regionId={regionId} />
         <Player
           config={config}
@@ -236,6 +257,6 @@ export function GameScene({
       </Physics>
     </Canvas>
   );
-}
+});
 
 export { emptyInput };
