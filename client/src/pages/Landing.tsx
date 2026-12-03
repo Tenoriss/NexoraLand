@@ -1,11 +1,12 @@
 import { FormEvent, useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Gamepad2, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, Check, Gamepad2, Sparkles, UserRound } from 'lucide-react';
 import { Badge, Button, Logo, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
-import { useGame } from '../context/GameContext';
+import { getRememberedProfile, useGame } from '../context/GameContext';
 import { SplashScreen } from '../components/SplashScreen';
+import { ProfileMenu } from '../components/ProfileMenu';
 
 function IslandArt() {
   return (
@@ -65,10 +66,11 @@ function IslandArt() {
 }
 
 function RegistrationScreen() {
-  const [playerName, setPlayerName] = useState('');
-  const [schoolName, setSchoolName] = useState('');
+  const { player, rememberMe, register } = useGame();
+  const [playerName, setPlayerName] = useState(() => getRememberedProfile().playerName);
+  const [schoolName, setSchoolName] = useState(() => getRememberedProfile().schoolName);
+  const [remember, setRemember] = useState(rememberMe);
   const [submitting, setSubmitting] = useState(false);
-  const { register } = useGame();
   const { notify } = useToast();
   const navigate = useNavigate();
 
@@ -84,7 +86,7 @@ function RegistrationScreen() {
     }
     setSubmitting(true);
     try {
-      await register(playerName.trim(), schoolName.trim());
+      await register(playerName.trim(), schoolName.trim(), remember);
       notify('Pemain siap! Sekarang pilih penjelajah clay-mu.', 'success');
       navigate('/studio');
     } catch (error) {
@@ -100,6 +102,7 @@ function RegistrationScreen() {
         <Logo />
         <div className="flex items-center gap-3">
           <Badge className="hidden sm:inline-flex"><Sparkles size={12} /> Edisi pameran</Badge>
+          <ProfileMenu />
           <Link to="/admin" className="rounded-xl px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-teal transition hover:bg-white">Admin</Link>
         </div>
       </header>
@@ -156,6 +159,20 @@ function RegistrationScreen() {
               </div>
             </div>
 
+            {player && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal/15 bg-teal-mist/60 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="font-mono text-[8px] uppercase tracking-widest text-teal">Masuk sebagai</p>
+                  <p className="truncate text-xs font-bold text-teal-dark">
+                    {player.player_name} · {player.school_name || 'Tanpa sekolah'}
+                  </p>
+                </div>
+                <Button type="button" size="sm" onClick={() => navigate('/studio')}>
+                  Lanjut <ArrowRight size={14} />
+                </Button>
+              </div>
+            )}
+
             <form onSubmit={submit}>
               <label className="block text-xs font-bold text-teal-dark">
                 Nama pemain <span className="text-red-500">*</span>
@@ -178,8 +195,25 @@ function RegistrationScreen() {
                   className="mt-2 w-full rounded-2xl border border-teal/15 bg-[#F7FAFA] px-4 py-3.5 text-sm font-normal outline-none transition focus:border-teal-bright focus:bg-white"
                 />
               </label>
+
+              <label className="mt-4 flex cursor-pointer select-none items-center gap-2.5 text-xs text-teal-dark">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(event) => setRemember(event.target.checked)}
+                  className="sr-only"
+                />
+                <span
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition ${remember ? 'border-teal bg-teal text-white' : 'border-teal/25 bg-white text-transparent'}`}
+                >
+                  <Check size={13} />
+                </span>
+                <span className="font-bold">Ingat saya</span>
+                <span className="text-[11px] text-teal-dark/50">Simpan nama, sekolah & sesi di perangkat ini</span>
+              </label>
+
               <p className="mt-3 text-[10px] leading-5 text-teal-dark/40">Hanya nama pemain dan asal sekolah yang diperlukan untuk papan peringkat pameran.</p>
-              <Button type="submit" size="lg" className="mt-6 w-full" disabled={submitting}>
+              <Button type="submit" size="lg" className="mt-5 w-full" disabled={submitting}>
                 {submitting ? 'Membuat pulaumu…' : <>Mulai Petualangan <ArrowRight size={19} /></>}
               </Button>
             </form>

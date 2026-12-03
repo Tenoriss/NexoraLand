@@ -9,6 +9,7 @@ import { useToast } from '../components/ui';
 import { useGame } from '../context/GameContext';
 import { CharacterConfig } from '../lib/api';
 import { CharacterModel } from '../game/CharacterModel';
+import { ProfileMenu } from '../components/ProfileMenu';
 
 const styles = [
   { id: 'trailblazer', name: 'Pelopor', description: 'Sabuk kompas & pin emas', color: '#00A7C4' },
@@ -142,7 +143,7 @@ export default function CharacterStudio() {
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Logo />
         <div className="flex items-center gap-3">
-          <Badge className="hidden md:inline-flex"><UserRound size={12} /> {player!.player_name}</Badge>
+          <ProfileMenu />
           <Button variant="secondary" size="sm" onClick={() => navigate('/')}><ArrowLeft size={15} /> Kembali</Button>
         </div>
       </header>

@@ -40,6 +40,7 @@ import { InventoryModal } from '../components/InventoryModal';
 import { GameErrorBoundary } from '../components/GameErrorBoundary';
 import { RegionDiscoveryModal } from '../components/RegionDiscoveryModal';
 import { getRegionContent } from '../game/regions';
+import { ProfileMenu } from '../components/ProfileMenu';
 
 type PairingMode = 'wifi' | 'usb';
 type UsbPlatform = 'android' | 'iphone';
@@ -520,6 +521,7 @@ export default function GameWorld() {
             <button onClick={() => setPairingOpen(true)} className={`game-hud-button ${controllerConnected ? '!bg-teal !text-white' : ''}`} title="Pasangkan ponsel (Q)">
               {controllerConnected ? <Smartphone size={19} /> : <QrCode size={19} />}<span className="hidden lg:inline">{controllerConnected ? 'Terhubung' : 'Pasangkan Ponsel'}</span>
             </button>
+            <ProfileMenu compact />
           </div>
         </header>
 

@@ -1,11 +1,51 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, CharacterConfig, GameSession, Player } from '../lib/api';
 
+const REMEMBER_ME_KEY = 'nexora_remember_me';
+const REMEMBER_PROFILE_KEY = 'nexora_remember_profile';
+const PLAYER_ID_KEY = 'nexora_player_id';
+const SESSION_KEY = 'nexora_session';
+
+export interface RememberedProfile {
+  playerName: string;
+  schoolName: string;
+}
+
+export function getRememberedProfile(): RememberedProfile {
+  try {
+    const raw = localStorage.getItem(REMEMBER_PROFILE_KEY);
+    if (!raw) return { playerName: '', schoolName: '' };
+    const parsed = JSON.parse(raw);
+    return {
+      playerName: typeof parsed.playerName === 'string' ? parsed.playerName : '',
+      schoolName: typeof parsed.schoolName === 'string' ? parsed.schoolName : '',
+    };
+  } catch {
+    return { playerName: '', schoolName: '' };
+  }
+}
+
+function writeAuthStorage(key: string, value: string | null, remember: boolean) {
+  localStorage.removeItem(key);
+  sessionStorage.removeItem(key);
+  if (value !== null) {
+    (remember ? localStorage : sessionStorage).setItem(key, value);
+  }
+}
+
+function readAuthStorage(key: string) {
+  return localStorage.getItem(key) || sessionStorage.getItem(key);
+}
+
 interface GameContextValue {
   player: Player | null;
   session: GameSession | null;
   loading: boolean;
-  register: (playerName: string, schoolName: string) => Promise<void>;
+  rememberMe: boolean;
+  setRememberMe: (value: boolean) => void;
+  register: (playerName: string, schoolName: string, remember?: boolean) => Promise<void>;
+  updateProfile: (playerName: string, schoolName: string) => Promise<void>;
+  logoutPlayer: () => void;
   refreshPlayer: () => Promise<Player | null>;
   saveCharacter: (config: CharacterConfig) => Promise<void>;
   ensureSession: () => Promise<GameSession>;
@@ -19,15 +59,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [player, setPlayer] = useState<Player | null>(null);
   const [session, setSession] = useState<GameSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [rememberMe, setRememberMeState] = useState(
+    () => localStorage.getItem(REMEMBER_ME_KEY) !== '0',
+  );
 
   useEffect(() => {
-    const playerId = localStorage.getItem('nexora_player_id');
-    const savedSession = localStorage.getItem('nexora_session');
+    const playerId = readAuthStorage(PLAYER_ID_KEY);
+    const savedSession = readAuthStorage(SESSION_KEY);
     if (savedSession) {
       try {
         setSession(JSON.parse(savedSession));
       } catch {
-        localStorage.removeItem('nexora_session');
+        writeAuthStorage(SESSION_KEY, null, true);
       }
     }
     if (!playerId) {
@@ -37,34 +80,92 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     api
       .getPlayer(playerId)
       .then(({ player: loaded }) => setPlayer(loaded))
-      .catch(() => localStorage.removeItem('nexora_player_id'))
+      .catch(() => writeAuthStorage(PLAYER_ID_KEY, null, true))
       .finally(() => setLoading(false));
   }, []);
 
-  const persistSession = useCallback((next: GameSession | null) => {
-    setSession(next);
-    if (next) localStorage.setItem('nexora_session', JSON.stringify(next));
-    else localStorage.removeItem('nexora_session');
-  }, []);
+  const persistSession = useCallback(
+    (next: GameSession | null, remember = rememberMe) => {
+      setSession(next);
+      writeAuthStorage(SESSION_KEY, next ? JSON.stringify(next) : null, remember);
+    },
+    [rememberMe],
+  );
+
+  const setRememberMe = useCallback(
+    (next: boolean) => {
+      setRememberMeState(next);
+      localStorage.setItem(REMEMBER_ME_KEY, next ? '1' : '0');
+      if (player) {
+        writeAuthStorage(PLAYER_ID_KEY, player.id, next);
+        if (next) {
+          localStorage.setItem(
+            REMEMBER_PROFILE_KEY,
+            JSON.stringify({ playerName: player.player_name, schoolName: player.school_name || '' }),
+          );
+        } else {
+          localStorage.removeItem(REMEMBER_PROFILE_KEY);
+        }
+      } else if (!next) {
+        localStorage.removeItem(REMEMBER_PROFILE_KEY);
+      }
+      if (session) {
+        writeAuthStorage(SESSION_KEY, JSON.stringify(session), next);
+      }
+    },
+    [player, session],
+  );
 
   const createSession = useCallback(
-    async (playerId: string) => {
+    async (playerId: string, remember = rememberMe) => {
       const { session: created } = await api.createSession(playerId);
-      persistSession(created);
+      persistSession(created, remember);
       return created;
     },
-    [persistSession],
+    [persistSession, rememberMe],
   );
 
   const register = useCallback(
-    async (playerName: string, schoolName: string) => {
+    async (playerName: string, schoolName: string, remember = rememberMe) => {
       const { player: created } = await api.register(playerName, schoolName);
-      localStorage.setItem('nexora_player_id', created.id);
+      setRememberMeState(remember);
+      localStorage.setItem(REMEMBER_ME_KEY, remember ? '1' : '0');
+      if (remember) {
+        localStorage.setItem(
+          REMEMBER_PROFILE_KEY,
+          JSON.stringify({ playerName: created.player_name, schoolName: created.school_name || '' }),
+        );
+      } else {
+        localStorage.removeItem(REMEMBER_PROFILE_KEY);
+      }
+      writeAuthStorage(PLAYER_ID_KEY, created.id, remember);
       setPlayer(created);
-      await createSession(created.id);
+      await createSession(created.id, remember);
     },
-    [createSession],
+    [createSession, rememberMe],
   );
+
+  const updateProfile = useCallback(
+    async (playerName: string, schoolName: string) => {
+      if (!player) throw new Error('Daftarkan pemain terlebih dahulu.');
+      const { player: updated } = await api.updatePlayer(player.id, { playerName, schoolName });
+      setPlayer(updated);
+      if (rememberMe) {
+        localStorage.setItem(
+          REMEMBER_PROFILE_KEY,
+          JSON.stringify({ playerName: updated.player_name, schoolName: updated.school_name || '' }),
+        );
+      }
+    },
+    [player, rememberMe],
+  );
+
+  const logoutPlayer = useCallback(() => {
+    writeAuthStorage(PLAYER_ID_KEY, null, true);
+    writeAuthStorage(SESSION_KEY, null, true);
+    setPlayer(null);
+    setSession(null);
+  }, []);
 
   const refreshPlayer = useCallback(async () => {
     if (!player) return null;
@@ -94,8 +195,35 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, [createSession, player]);
 
   const value = useMemo(
-    () => ({ player, session, loading, register, refreshPlayer, saveCharacter, ensureSession, renewSession, setPlayer }),
-    [player, session, loading, register, refreshPlayer, saveCharacter, ensureSession, renewSession],
+    () => ({
+      player,
+      session,
+      loading,
+      rememberMe,
+      setRememberMe,
+      register,
+      updateProfile,
+      logoutPlayer,
+      refreshPlayer,
+      saveCharacter,
+      ensureSession,
+      renewSession,
+      setPlayer,
+    }),
+    [
+      player,
+      session,
+      loading,
+      rememberMe,
+      setRememberMe,
+      register,
+      updateProfile,
+      logoutPlayer,
+      refreshPlayer,
+      saveCharacter,
+      ensureSession,
+      renewSession,
+    ],
   );
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

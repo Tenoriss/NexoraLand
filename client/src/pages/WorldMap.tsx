@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Candy, Castle, Gem, Landmark, Leaf, Mountain, Palmtree, Trees } from 'lucide-react';
 import { useGame } from '../context/GameContext';
 import { REGION_CONTENT } from '../game/regions';
+import { ProfileMenu } from '../components/ProfileMenu';
 
 const MAP_IMAGE = '/assets/nexora-world-map.png';
 
@@ -147,12 +148,13 @@ export default function WorldMap() {
         </div>
 
         <div
-          className={`absolute right-4 top-4 transition-opacity duration-300 ${controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          className={`absolute right-4 top-4 flex items-center gap-2 transition-opacity duration-300 ${controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
-          <div className="flex items-center gap-2 rounded-full bg-teal-dark/85 px-4 py-2.5 font-mono text-[9px] uppercase tracking-wider text-white shadow-lg backdrop-blur">
+          <div className="hidden items-center gap-2 rounded-full bg-teal-dark/90 px-3.5 py-2 font-mono text-[9px] uppercase tracking-wider text-white shadow-lg sm:flex">
             <span className="h-2 w-2 rounded-full bg-lime" />
-            {player!.player_name} · {session?.status === 'active' ? 'aktif' : session?.status === 'ended' ? 'berakhir' : 'siap'}
+            {session?.status === 'active' ? 'aktif' : session?.status === 'ended' ? 'berakhir' : 'siap'}
           </div>
+          <ProfileMenu compact />
         </div>
 
         <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/70 bg-teal-dark/85 px-4 py-2 font-mono text-[8px] uppercase tracking-[.15em] text-white shadow-lg backdrop-blur sm:bottom-4 sm:text-[9px]">
