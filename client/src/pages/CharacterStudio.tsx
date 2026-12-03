@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
 import { ArrowLeft, ArrowRight, Check, Dices, Rotate3D, Save, Shirt, Sparkles, UserRound } from 'lucide-react';
 import { Badge, Button, Logo, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
@@ -140,17 +141,17 @@ export default function CharacterStudio() {
 
         <div className="grid gap-6 lg:grid-cols-[1.05fr_.95fr]">
           <Panel className="relative min-h-[540px] overflow-hidden bg-[radial-gradient(circle_at_28%_18%,#F3E8FF_0%,#DDF4F6_48%,#F4E8C8_100%)]">
-            <div className="absolute left-5 top-5 z-10 flex items-center gap-2 rounded-full bg-white/75 px-3 py-2 text-[10px] text-teal shadow-sm backdrop-blur">
+            <div className="absolute left-5 top-5 z-10 flex items-center gap-2 rounded-full bg-white/95 px-3 py-2 text-[10px] text-teal shadow-sm">
               <Rotate3D size={14} /> Geser untuk memutar · Gulir untuk zum
             </div>
             <div className="absolute right-5 top-5 z-10 flex items-center gap-2">
-              <Badge className="bg-white/80">Edisi claymorphism</Badge>
+              <Badge className="bg-white/90">Edisi claymorphism</Badge>
               <Badge>{styles.find((style) => style.id === config.style)?.name || 'Pelopor'}</Badge>
             </div>
             <Canvas
-              shadows
+              shadows={{ type: THREE.PCFShadowMap }}
               camera={{ position: [3.4, 2.6, 4.7], fov: 40 }}
-              dpr={[1, 1.5]}
+              dpr={[1, 1.25]}
               gl={{ antialias: true, powerPreference: 'high-performance' }}
             >
               <ambientLight intensity={1.55} />
@@ -187,7 +188,7 @@ export default function CharacterStudio() {
                 target={[0, 0.75, 0]}
               />
             </Canvas>
-            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-teal-dark/85 px-5 py-2 text-center text-white backdrop-blur">
+            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-teal-dark/92 px-5 py-2 text-center text-white shadow-soft">
               <p className="font-display text-xl leading-none">{player!.player_name}</p>
               <p className="mt-1 font-mono text-[8px] uppercase tracking-[.25em] text-lime">Siap berpetualang</p>
             </div>

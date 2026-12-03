@@ -1,6 +1,5 @@
-import { memo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
 import * as THREE from 'three';
 import { getRegionContent } from './regions';
@@ -13,13 +12,71 @@ export const INTERACTABLES = {
   cyber: { position: [-9, 0, 4] as [number, number, number], label: 'Zona Siber', mission: 'cyber-guardian' },
 };
 
-function Label({ position, children, color = '#003641' }: { position: [number, number, number]; children: React.ReactNode; color?: string }) {
+const labelTextureCache = new Map<string, { texture: THREE.CanvasTexture; aspect: number }>();
+
+function getLabelSpriteData(text: string, color: string) {
+  const key = `${text}|${color}`;
+  const cached = labelTextureCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  const font = '700 36px "Capriola", "Trebuchet MS", system-ui, sans-serif';
+  ctx.font = font;
+  const textWidth = Math.ceil(ctx.measureText(text).width);
+  const pillWidth = Math.max(140, textWidth + 68);
+  const pillHeight = 76;
+  const pad = 16;
+
+  canvas.width = pillWidth + pad * 2;
+  canvas.height = pillHeight + pad * 2;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const x = pad;
+  const y = pad;
+  const r = pillHeight / 2;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 34, 42, 0.28)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, pillWidth, pillHeight, r);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.roundRect(x, y, pillWidth, pillHeight, r);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+
+  const data = { texture, aspect: canvas.width / canvas.height };
+  labelTextureCache.set(key, data);
+  return data;
+}
+
+function Label({ position, children, color = '#003641' }: { position: [number, number, number]; children: string; color?: string }) {
+  const { texture, aspect } = useMemo(() => getLabelSpriteData(children, color), [children, color]);
+  const height = 0.68;
   return (
-    <Html position={position} center distanceFactor={13} zIndexRange={[8, 0]} style={{ pointerEvents: 'none' }}>
-      <div className="whitespace-nowrap rounded-full border-2 border-white/90 px-3 py-1.5 font-display text-sm text-white shadow-lg" style={{ background: color }}>
-        {children}
-      </div>
-    </Html>
+    <sprite position={position} scale={[height * aspect, height, 1]} renderOrder={10}>
+      <spriteMaterial map={texture} transparent depthWrite={false} />
+    </sprite>
   );
 }
 
@@ -166,7 +223,7 @@ function IpoStation({ position, kind }: { position: [number, number, number]; ki
           <meshBasicMaterial color="#C1F283" />
         </mesh>
       )}
-      <Label position={[0, 2.55, 0]} color={colors[kind]}>{kind === 'input' ? 'MASUKAN' : kind === 'process' ? 'PROSES' : 'KELUARAN'} · E</Label>
+      <Label position={[0, 2.55, 0]} color={colors[kind]}>{`${kind === 'input' ? 'MASUKAN' : kind === 'process' ? 'PROSES' : 'KELUARAN'} · E`}</Label>
     </group>
   );
 }
@@ -195,7 +252,7 @@ function CyberZone() {
           </mesh>
         );
       })}
-      <mesh ref={coreRef} castShadow position={[0, 0.9, 0]}>
+      <mesh ref={coreRef} position={[0, 0.9, 0]}>
         <octahedronGeometry args={[0.9]} />
         <meshStandardMaterial color="#C1F283" emissive="#426905" emissiveIntensity={0.35} wireframe />
       </mesh>
@@ -229,7 +286,7 @@ function RegionBeacon({ regionId }: { regionId: string }) {
         <torusGeometry args={[0.63, 0.06, 6, 18]} />
         <meshStandardMaterial color="#C1F283" emissive="#C1F283" emissiveIntensity={0.35} />
       </mesh>
-      <Label position={[0, 2.65, 0]} color={region.theme.cliff}>{region.discoveryName} · E</Label>
+      <Label position={[0, 2.65, 0]} color={region.theme.cliff}>{`${region.discoveryName} · E`}</Label>
     </group>
   );
 }
@@ -351,7 +408,7 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
   const region = getRegionContent(regionId);
   return (
     <group>
-      <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.25, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.25, 0]}>
         <planeGeometry args={[180, 180]} />
         <meshStandardMaterial color={region.theme.water} transparent opacity={0.92} roughness={0.35} metalness={0.05} />
       </mesh>

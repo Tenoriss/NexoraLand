@@ -467,13 +467,13 @@ export default function GameWorld() {
       <div className="pointer-events-none absolute inset-0">
         <header className="game-header flex items-start justify-between p-4 sm:p-5">
           <div className="pointer-events-auto flex items-center gap-3">
-            <button onClick={() => navigate('/map')} className="grid h-11 w-11 place-items-center rounded-2xl bg-white/90 text-teal shadow-soft backdrop-blur transition hover:bg-white" aria-label="Kembali ke peta dunia">
+            <button onClick={() => navigate('/map')} className="grid h-11 w-11 place-items-center rounded-2xl bg-white/95 text-teal shadow-soft transition hover:bg-white" aria-label="Kembali ke peta dunia">
               <ArrowLeft size={20} />
             </button>
-            <div className="hidden rounded-2xl bg-white/90 px-4 py-2.5 shadow-soft backdrop-blur sm:block">
+            <div className="hidden rounded-2xl bg-white/95 px-4 py-2.5 shadow-soft sm:block">
               <Logo compact />
             </div>
-            <div className="rounded-2xl bg-white/90 px-4 py-2.5 shadow-soft backdrop-blur">
+            <div className="rounded-2xl bg-white/95 px-4 py-2.5 shadow-soft">
               <div className="flex items-center gap-2">
                 <p className="font-display text-lg leading-none text-teal-dark">{player!.player_name}</p>
                 <span title={regionContent.tagline} className="hidden max-w-[10rem] items-center gap-1 truncate rounded-full bg-teal-mist px-2 py-1 font-mono text-[7px] uppercase tracking-wider text-teal md:flex">
@@ -500,7 +500,7 @@ export default function GameWorld() {
         </header>
 
         <aside className="game-mission-sidebar pointer-events-auto absolute left-5 top-24 hidden w-64 md:block">
-          <Panel className="bg-white/88 p-4 backdrop-blur">
+          <Panel className="bg-white/95 p-4">
             <div className="mb-3 border-b border-teal/10 pb-3">
               <p className="font-mono text-[8px] uppercase tracking-[.18em] text-teal">Destinasi aktif</p>
               <p className="font-display mt-1 text-xl leading-none text-teal-dark">{regionContent.name}</p>
@@ -531,7 +531,7 @@ export default function GameWorld() {
           </Panel>
         </aside>
 
-        <div className="game-connection-status absolute bottom-24 left-5 hidden items-center gap-2 rounded-full bg-teal-dark/80 px-4 py-2 text-white shadow-lg backdrop-blur sm:flex">
+        <div className="game-connection-status absolute bottom-24 left-5 hidden items-center gap-2 rounded-full bg-teal-dark/92 px-4 py-2 text-white shadow-lg sm:flex">
           {controllerConnected ? <Smartphone size={14} className="text-lime" /> : socketConnected ? <Radio size={14} className="text-lime" /> : <WifiOff size={14} className="text-red-300" />}
           <span className="font-mono text-[9px] uppercase tracking-wider">
             {controllerConnected ? 'Kontroler ponsel terhubung' : socketConnected ? 'Menunggu kontroler ponsel' : 'Menghubungkan sesi permainan…'}
@@ -540,7 +540,7 @@ export default function GameWorld() {
 
         {nearestLabel && !modalOpen && (
           <div className="absolute bottom-28 left-1/2 -translate-x-1/2">
-            <div className="flex items-center gap-3 rounded-2xl border border-white/30 bg-teal-dark/90 px-5 py-3 text-white shadow-2xl backdrop-blur">
+            <div className="flex items-center gap-3 rounded-2xl border border-white/30 bg-teal-dark/95 px-5 py-3 text-white shadow-2xl">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-lime font-mono text-sm font-bold text-teal-dark">E</span>
               <div>
                 <p className="font-display text-lg leading-none">{nearestLabel}</p>
@@ -550,7 +550,7 @@ export default function GameWorld() {
           </div>
         )}
 
-        <div className="game-controls-hint absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-4 rounded-2xl bg-white/85 px-5 py-3 shadow-soft backdrop-blur lg:flex">
+        <div className="game-controls-hint absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-4 rounded-2xl bg-white/95 px-5 py-3 shadow-soft lg:flex">
           <span className="flex items-center gap-1.5 text-[9px] font-bold text-teal-dark/60"><Keyboard size={14} className="text-teal" /> WASD Gerak</span>
           <span className="h-4 w-px bg-teal/15" />
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">SPASI</kbd> Lompat</span>
@@ -560,7 +560,7 @@ export default function GameWorld() {
           <span className="text-[9px] text-teal-dark/40">Geser untuk memutar · Gulir untuk zum</span>
         </div>
 
-        <div className="absolute bottom-5 right-5 hidden items-center gap-2 rounded-full bg-white/75 px-3 py-2 font-mono text-[8px] uppercase tracking-wider text-teal-dark/45 backdrop-blur xl:flex">
+        <div className="absolute bottom-5 right-5 hidden items-center gap-2 rounded-full bg-white/90 px-3 py-2 font-mono text-[8px] uppercase tracking-wider text-teal-dark/55 shadow-sm xl:flex">
           <Volume2 size={12} /> Paling seru dengan suara aktif
         </div>
       </div>

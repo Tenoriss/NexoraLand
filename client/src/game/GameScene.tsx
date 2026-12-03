@@ -1,4 +1,4 @@
-import { memo, MutableRefObject, useEffect, useRef, useState } from 'react';
+import { memo, MutableRefObject, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Physics, RigidBody, CapsuleCollider, RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -60,7 +60,7 @@ const Player = memo(function Player({
   const previousControllerInteract = useRef(false);
   const nearest = useRef<string | null>(null);
   const smoothedTarget = useRef(new THREE.Vector3(spawn[0], 1.5, spawn[1]));
-  const [movement, setMovement] = useState({ moving: false, running: false });
+  const motionRef = useRef({ moving: false, running: false });
   const { camera } = useThree();
 
   useEffect(() => {
@@ -162,10 +162,8 @@ const Player = memo(function Player({
     if (enabled && (keyboardInteract.current || controllerInteract)) onInteract();
     keyboardInteract.current = false;
 
-    const movingNow = _moveDir.lengthSq() > 0.03 && grounded;
-    if (movingNow !== movement.moving || (movingNow && running !== movement.running)) {
-      setMovement({ moving: movingNow, running });
-    }
+    motionRef.current.moving = _moveDir.lengthSq() > 0.03 && grounded;
+    motionRef.current.running = running;
 
     _camTarget.set(position.x, position.y + 0.8, position.z);
     smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-16 * delta));
@@ -185,13 +183,12 @@ const Player = memo(function Player({
       position={[spawn[0], 1.2, spawn[1]]}
       colliders={false}
       lockRotations
-      ccd
       linearDamping={0.2}
       angularDamping={1}
     >
       <CapsuleCollider args={[0.4, 0.34]} />
       <group ref={model} position={[0, -0.74, 0]}>
-        <CharacterModel config={config} moving={movement.moving} running={movement.running} />
+        <CharacterModel config={config} motionRef={motionRef} />
       </group>
     </RigidBody>
   );
@@ -221,7 +218,7 @@ export const GameScene = memo(function GameScene({
   const region = getRegionContent(regionId);
   return (
     <Canvas
-      shadows
+      shadows={{ type: THREE.PCFShadowMap }}
       dpr={[1, 1.25]}
       camera={{ position: [0, 5, 20], fov: 48, near: 0.1, far: 160 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}

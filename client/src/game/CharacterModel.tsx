@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react';
+import { memo, MutableRefObject, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
@@ -21,10 +21,12 @@ export const CharacterModel = memo(function CharacterModel({
   config,
   moving = false,
   running = false,
+  motionRef,
 }: {
   config: CharacterConfig;
   moving?: boolean;
   running?: boolean;
+  motionRef?: MutableRefObject<{ moving: boolean; running: boolean }>;
 }) {
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
@@ -34,17 +36,19 @@ export const CharacterModel = memo(function CharacterModel({
 
   useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
-    const time = state.clock.elapsedTime * (running ? 10 : 6.5);
-    const swing = moving ? Math.sin(time) * (running ? 0.65 : 0.42) : 0;
+    const isMoving = motionRef ? motionRef.current.moving : moving;
+    const isRunning = motionRef ? motionRef.current.running : running;
+    const time = state.clock.elapsedTime * (isRunning ? 10 : 6.5);
+    const swing = isMoving ? Math.sin(time) * (isRunning ? 0.65 : 0.42) : 0;
     if (leftLeg.current) leftLeg.current.rotation.x = THREE.MathUtils.damp(leftLeg.current.rotation.x, swing, 14, delta);
     if (rightLeg.current) rightLeg.current.rotation.x = THREE.MathUtils.damp(rightLeg.current.rotation.x, -swing, 14, delta);
     if (leftArm.current) leftArm.current.rotation.x = THREE.MathUtils.damp(leftArm.current.rotation.x, -swing * 0.75, 14, delta);
     if (rightArm.current) rightArm.current.rotation.x = THREE.MathUtils.damp(rightArm.current.rotation.x, swing * 0.75, 14, delta);
     if (body.current) {
-      const targetY = moving
+      const targetY = isMoving
         ? Math.abs(Math.sin(time)) * 0.055
         : Math.sin(state.clock.elapsedTime * 1.8) * 0.018;
-      const targetRotZ = moving ? Math.sin(time * 0.5) * 0.018 : 0;
+      const targetRotZ = isMoving ? Math.sin(time * 0.5) * 0.018 : 0;
       body.current.position.y = THREE.MathUtils.damp(body.current.position.y, targetY, 16, delta);
       body.current.rotation.z = THREE.MathUtils.damp(body.current.rotation.z, targetRotZ, 16, delta);
     }
@@ -75,10 +79,10 @@ export const CharacterModel = memo(function CharacterModel({
             <capsuleGeometry args={[0.135, 0.38, 6, 14]} />
             <ClayMaterial color={pants} />
           </mesh>
-          <RoundedBox args={[0.3, 0.2, 0.46]} radius={0.07} smoothness={4} castShadow position={[0, -0.63, 0.075]}>
+          <RoundedBox args={[0.3, 0.2, 0.46]} radius={0.07} smoothness={2} castShadow position={[0, -0.63, 0.075]}>
             <ClayMaterial color={shoe} roughness={0.95} />
           </RoundedBox>
-          <RoundedBox args={[0.31, 0.06, 0.47]} radius={0.02} smoothness={3} position={[0, -0.7, 0.075]}>
+          <RoundedBox args={[0.31, 0.06, 0.47]} radius={0.02} smoothness={2} position={[0, -0.7, 0.075]}>
             <ClayMaterial color={shoeAccent} roughness={0.95} />
           </RoundedBox>
         </group>
@@ -87,27 +91,27 @@ export const CharacterModel = memo(function CharacterModel({
             <capsuleGeometry args={[0.135, 0.38, 6, 14]} />
             <ClayMaterial color={pants} />
           </mesh>
-          <RoundedBox args={[0.3, 0.2, 0.46]} radius={0.07} smoothness={4} castShadow position={[0, -0.63, 0.075]}>
+          <RoundedBox args={[0.3, 0.2, 0.46]} radius={0.07} smoothness={2} castShadow position={[0, -0.63, 0.075]}>
             <ClayMaterial color={shoe} roughness={0.95} />
           </RoundedBox>
-          <RoundedBox args={[0.31, 0.06, 0.47]} radius={0.02} smoothness={3} position={[0, -0.7, 0.075]}>
+          <RoundedBox args={[0.31, 0.06, 0.47]} radius={0.02} smoothness={2} position={[0, -0.7, 0.075]}>
             <ClayMaterial color={shoeAccent} roughness={0.95} />
           </RoundedBox>
         </group>
       </group>
 
       {/* Rounded torso and soft clay backpack */}
-      <RoundedBox args={[0.84, 0.8, 0.5]} radius={0.2} smoothness={5} castShadow position={[0, 1.15, 0]}>
+      <RoundedBox args={[0.84, 0.8, 0.5]} radius={0.2} smoothness={3} castShadow position={[0, 1.15, 0]}>
         <ClayMaterial color={shirt} />
       </RoundedBox>
-      <RoundedBox args={[0.32, 0.34, 0.08]} radius={0.03} smoothness={4} position={[0, 1.12, 0.245]}>
+      <RoundedBox args={[0.32, 0.34, 0.08]} radius={0.03} smoothness={2} position={[0, 1.12, 0.245]}>
         <ClayMaterial color={accent} roughness={0.95} />
       </RoundedBox>
-      <RoundedBox args={[0.58, 0.62, 0.26]} radius={0.09} smoothness={4} castShadow position={[0, 1.13, -0.32]}>
+      <RoundedBox args={[0.58, 0.62, 0.26]} radius={0.09} smoothness={2} castShadow position={[0, 1.13, -0.32]}>
         <ClayMaterial color={style === 'cyber' ? '#36455A' : '#A87350'} />
       </RoundedBox>
       {[-0.2, 0.2].map((x) => (
-        <RoundedBox key={x} args={[0.08, 0.56, 0.08]} radius={0.025} smoothness={3} position={[x, 1.22, -0.16]}>
+        <RoundedBox key={x} args={[0.08, 0.56, 0.08]} radius={0.025} smoothness={2} position={[x, 1.22, -0.16]}>
           <ClayMaterial color={style === 'cyber' ? '#24343A' : '#7C5239'} />
         </RoundedBox>
       ))}
@@ -115,10 +119,10 @@ export const CharacterModel = memo(function CharacterModel({
       {/* Style-specific torso & waist outfits */}
       {(style === 'trailblazer' || style === 'ranger') && (
         <group position={[0, 0.82, 0]}>
-          <RoundedBox args={[0.87, 0.11, 0.53]} radius={0.04} smoothness={4} position={[0, 0, 0]}>
+          <RoundedBox args={[0.87, 0.11, 0.53]} radius={0.04} smoothness={2} position={[0, 0, 0]}>
             <ClayMaterial color="#7C5239" />
           </RoundedBox>
-          <RoundedBox args={[0.16, 0.13, 0.09]} radius={0.03} smoothness={4} position={[0, 0, 0.25]}>
+          <RoundedBox args={[0.16, 0.13, 0.09]} radius={0.03} smoothness={2} position={[0, 0, 0.25]}>
             <ClayMaterial color="#F2C14E" roughness={0.55} />
           </RoundedBox>
         </group>
@@ -385,17 +389,17 @@ export const CharacterModel = memo(function CharacterModel({
 
       {style === 'cyber' && (
         <group>
-          <RoundedBox args={[0.56, 0.14, 0.12]} radius={0.045} smoothness={5} position={[0, 1.89, 0.37]}>
+          <RoundedBox args={[0.56, 0.14, 0.12]} radius={0.045} smoothness={2} position={[0, 1.89, 0.37]}>
             <meshStandardMaterial color="#38BDF8" transparent opacity={0.72} roughness={0.2} metalness={0.1} />
           </RoundedBox>
           {[-0.43, 0.43].map((x) => (
             <mesh key={x} position={[x, 1.89, 0.02]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.085, 0.085, 0.07, 18]} />
+              <cylinderGeometry args={[0.085, 0.085, 0.07, 14]} />
               <ClayMaterial color="#24343A" />
             </mesh>
           ))}
           <mesh position={[0.45, 2.03, 0.02]}>
-            <cylinderGeometry args={[0.014, 0.018, 0.24, 10]} />
+            <cylinderGeometry args={[0.014, 0.018, 0.24, 8]} />
             <ClayMaterial color="#74B9FF" roughness={0.4} />
           </mesh>
         </group>
@@ -404,12 +408,12 @@ export const CharacterModel = memo(function CharacterModel({
       {style === 'creator' && (
         <group>
           <mesh position={[0, 1.9, 0]}>
-            <torusGeometry args={[0.44, 0.032, 10, 32, Math.PI]} />
+            <torusGeometry args={[0.44, 0.032, 8, 24, Math.PI]} />
             <ClayMaterial color="#D96B98" />
           </mesh>
           {[-0.44, 0.44].map((x) => (
             <mesh key={x} castShadow position={[x, 1.86, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.12, 0.12, 0.08, 24]} />
+              <cylinderGeometry args={[0.12, 0.12, 0.08, 16]} />
               <ClayMaterial color="#F7B2BD" />
             </mesh>
           ))}
@@ -420,15 +424,15 @@ export const CharacterModel = memo(function CharacterModel({
       {hatStyle === 'explorer' && (
         <group position={[0, 2.23, 0]}>
           <mesh castShadow scale={[1, 0.82, 1]}>
-            <sphereGeometry args={[0.37, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <sphereGeometry args={[0.37, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
             <ClayMaterial color={accent} roughness={0.98} />
           </mesh>
           <mesh castShadow position={[0, -0.04, 0.03]}>
-            <cylinderGeometry args={[0.49, 0.5, 0.07, 36]} />
+            <cylinderGeometry args={[0.49, 0.5, 0.07, 24]} />
             <ClayMaterial color={accent} roughness={0.98} />
           </mesh>
           <mesh position={[0, 0.015, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.365, 0.035, 10, 36]} />
+            <torusGeometry args={[0.365, 0.035, 8, 24]} />
             <ClayMaterial color="#C1F283" />
           </mesh>
         </group>
@@ -437,15 +441,15 @@ export const CharacterModel = memo(function CharacterModel({
       {hatStyle === 'beanie' && (
         <group position={[0, 2.16, -0.01]}>
           <mesh castShadow scale={[1.03, 0.92, 1.03]}>
-            <sphereGeometry args={[0.38, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <sphereGeometry args={[0.38, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
             <ClayMaterial color={accent} roughness={0.98} />
           </mesh>
           <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.375, 0.055, 12, 36]} />
+            <torusGeometry args={[0.375, 0.055, 10, 24]} />
             <ClayMaterial color="#FFF4E2" />
           </mesh>
           <mesh castShadow position={[0, 0.39, 0]}>
-            <sphereGeometry args={[0.095, 20, 16]} />
+            <sphereGeometry args={[0.095, 14, 12]} />
             <ClayMaterial color="#FFF4E2" />
           </mesh>
         </group>
@@ -454,15 +458,15 @@ export const CharacterModel = memo(function CharacterModel({
       {hatStyle === 'cap' && (
         <group position={[0, 2.17, -0.01]}>
           <mesh castShadow scale={[1.02, 0.78, 1.02]}>
-            <sphereGeometry args={[0.385, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <sphereGeometry args={[0.385, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
             <ClayMaterial color={accent} roughness={0.96} />
           </mesh>
           <mesh castShadow position={[0, 0.01, 0.34]} scale={[1.05, 0.16, 0.88]}>
-            <cylinderGeometry args={[0.29, 0.31, 0.22, 28]} />
+            <cylinderGeometry args={[0.29, 0.31, 0.22, 20]} />
             <ClayMaterial color={accent} roughness={0.96} />
           </mesh>
           <mesh position={[0, 0.31, 0]}>
-            <sphereGeometry args={[0.045, 16, 12]} />
+            <sphereGeometry args={[0.045, 12, 10]} />
             <ClayMaterial color="#C1F283" />
           </mesh>
         </group>
