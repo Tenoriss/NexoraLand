@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: Capriola, system-ui, sans-serif;
+  color: #18343B;
+  background: #EEF2F3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { min-height: 100%; margin: 0; }
+body { min-width: 320px; overflow-x: hidden; }
+button, input, select, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid rgba(0, 167, 196, .35);
+  outline-offset: 3px;
+}
+
+.font-display { font-family: Englebert, cursive; }
+.font-mono { font-family: 'Source Code Pro', monospace; }
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  user-select: none;
+}
+
+.island-grid {
+  background-image:
+    linear-gradient(rgba(0,104,122,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,104,122,.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.topo-lines {
+  background-image: radial-gradient(ellipse at center, transparent 45%, rgba(0,104,122,.06) 46%, transparent 47%);
+  background-size: 90px 65px;
+}
+
+.paper {
+  background-color: rgba(255,255,255,.92);
+  border: 1px solid rgba(0,104,122,.11);
+  box-shadow: 0 16px 45px rgba(0,54,65,.10);
+}
+
+.btn-press { transition: transform .12s ease, box-shadow .12s ease, filter .12s ease; }
+.btn-press:active { transform: translateY(4px); box-shadow: 0 1px 0 #003641; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+.controller-surface {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+.safe-bottom { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+.safe-top { padding-top: max(1rem, env(safe-area-inset-top)); }
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+@keyframes pulse-ring {
+  0% { transform: scale(.8); opacity: .8; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+.animate-float { animation: float 4s ease-in-out infinite; }
+.pulse-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid #00A7C4;
+  animation: pulse-ring 2s ease-out infinite;
+}
+
+.canvas-container canvas { touch-action: none; }
+input[type='range'] { accent-color: #00687A; }
+/* Mobile gameplay is intentionally landscape-first. */
+.landscape-gate { display: none; }
+@media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 600px) {
+  .landscape-gate { display: flex; }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .controller-header { padding: .35rem 1rem !important; }
+  .controller-status { margin-left: 1rem !important; margin-right: 1rem !important; padding: .4rem .75rem !important; }
+  .controller-main { padding: .25rem 2rem !important; gap: 2rem !important; }
+  .joystick-base { width: 9.5rem !important; height: 9.5rem !important; border-width: 4px !important; }
+  .joystick-knob { width: 4.5rem !important; height: 4.5rem !important; }
+  .joystick-caption, .controller-footer { display: none !important; }
+  .action-button-large { width: 4.6rem !important; height: 4.6rem !important; }
+  .action-button-normal { width: 3.6rem !important; height: 3.6rem !important; }
+  .action-group { gap: .55rem !important; }
+  .action-label { font-size: 7px !important; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-header { padding: .5rem .65rem !important; }
+  .game-header .game-hud-button { padding: .5rem .65rem !important; }
+  .game-mission-sidebar { display: none !important; }
+  .game-controls-hint { display: none !important; }
+  .game-connection-status { bottom: .65rem !important; left: .65rem !important; padding: .45rem .7rem !important; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .map-location-label { gap: .35rem; padding: .3rem .55rem; font-size: 10px; }
+  .map-location-icon { width: 1.15rem; height: 1.15rem; }
+  .map-location-icon svg { width: 10px; height: 10px; }
+}

@@ -1,0 +1,423 @@
+import { Html } from '@react-three/drei';
+import { RigidBody, CuboidCollider } from '@react-three/rapier';
+import * as THREE from 'three';
+import { getRegionContent } from './regions';
+
+export const INTERACTABLES = {
+  'data-center': { position: [0, 0, -4.8] as [number, number, number], label: 'Pusat Informasi', mission: 'data-explorer' },
+  input: { position: [7, 0, 1] as [number, number, number], label: 'Stasiun Masukan', mission: 'input-process-output' },
+  process: { position: [11, 0, 5] as [number, number, number], label: 'Stasiun Proses', mission: 'input-process-output' },
+  output: { position: [7, 0, 9] as [number, number, number], label: 'Stasiun Keluaran', mission: 'input-process-output' },
+  cyber: { position: [-9, 0, 4] as [number, number, number], label: 'Zona Siber', mission: 'cyber-guardian' },
+};
+
+function Label({ position, children, color = '#003641' }: { position: [number, number, number]; children: React.ReactNode; color?: string }) {
+  return (
+    <Html position={position} center distanceFactor={13} zIndexRange={[8, 0]} style={{ pointerEvents: 'none' }}>
+      <div className="whitespace-nowrap rounded-full border-2 border-white/90 px-3 py-1.5 font-display text-sm text-white shadow-lg" style={{ background: color }}>
+        {children}
+      </div>
+    </Html>
+  );
+}
+
+function Tree({ position, scale = 1, pine = false }: { position: [number, number, number]; scale?: number; pine?: boolean }) {
+  return (
+    <group position={position} scale={scale}>
+      <mesh castShadow position={[0, 0.8, 0]}>
+        <cylinderGeometry args={[0.15, 0.22, 1.6, 6]} />
+        <meshStandardMaterial color="#79543A" flatShading />
+      </mesh>
+      {pine ? (
+        <>
+          <mesh castShadow position={[0, 1.8, 0]}>
+            <coneGeometry args={[1.05, 2.1, 7]} />
+            <meshStandardMaterial color="#26705A" flatShading />
+          </mesh>
+          <mesh castShadow position={[0, 2.75, 0]}>
+            <coneGeometry args={[0.72, 1.55, 7]} />
+            <meshStandardMaterial color="#3C8A61" flatShading />
+          </mesh>
+        </>
+      ) : (
+        <>
+          <mesh castShadow position={[0, 2, 0]}>
+            <icosahedronGeometry args={[1.05, 0]} />
+            <meshStandardMaterial color="#43834D" flatShading />
+          </mesh>
+          <mesh castShadow position={[0.55, 1.7, 0.15]}>
+            <icosahedronGeometry args={[0.68, 0]} />
+            <meshStandardMaterial color="#62A653" flatShading />
+          </mesh>
+        </>
+      )}
+    </group>
+  );
+}
+
+function Rock({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+  return (
+    <mesh castShadow receiveShadow position={position} scale={scale} rotation={[0.2, scale, 0.1]}>
+      <dodecahedronGeometry args={[0.65, 0]} />
+      <meshStandardMaterial color="#82918A" flatShading />
+    </mesh>
+  );
+}
+
+function Palm({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position} rotation={[0.06, 0, -0.08]}>
+      <mesh castShadow position={[0, 1.4, 0]}>
+        <cylinderGeometry args={[0.13, 0.23, 2.8, 7]} />
+        <meshStandardMaterial color="#9B7045" flatShading />
+      </mesh>
+      {[0, 1, 2, 3, 4].map((index) => (
+        <mesh key={index} position={[Math.sin(index * 1.256) * 0.55, 2.9, Math.cos(index * 1.256) * 0.55]} rotation={[Math.cos(index * 1.256) * 0.65, index * 1.256, Math.sin(index * 1.256) * 0.65]}>
+          <coneGeometry args={[0.35, 1.7, 4]} />
+          <meshStandardMaterial color="#4C9551" flatShading />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Building({ position, color, roof, label }: { position: [number, number, number]; color: string; roof: string; label: string }) {
+  return (
+    <group position={position}>
+      <mesh castShadow receiveShadow position={[0, 1.1, 0]}>
+        <boxGeometry args={[3.3, 2.2, 2.8]} />
+        <meshStandardMaterial color={color} flatShading />
+      </mesh>
+      <mesh castShadow position={[0, 2.65, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[2.6, 1.5, 4]} />
+        <meshStandardMaterial color={roof} flatShading />
+      </mesh>
+      <mesh position={[0, 0.72, 1.411]}>
+        <boxGeometry args={[0.7, 1.4, 0.04]} />
+        <meshStandardMaterial color="#003641" />
+      </mesh>
+      {[-1, 1].map((x) => (
+        <mesh key={x} position={[x, 1.3, 1.412]}>
+          <boxGeometry args={[0.55, 0.55, 0.04]} />
+          <meshStandardMaterial color="#C1F283" emissive="#C1F283" emissiveIntensity={0.12} />
+        </mesh>
+      ))}
+      <Label position={[0, 3.8, 0]}>{label}</Label>
+    </group>
+  );
+}
+
+function InfoCenter() {
+  return (
+    <group position={[0, 0, -8]}>
+      <Building position={[0, 0, 0]} color="#F4E8C8" roof="#00687A" label="Information Center" />
+      <group position={[0, 0, 3.2]}>
+        <mesh castShadow position={[0, 0.75, 0]}>
+          <cylinderGeometry args={[0.75, 0.9, 1.5, 6]} />
+          <meshStandardMaterial color="#00A7C4" flatShading />
+        </mesh>
+        <mesh position={[0, 1.75, 0]} rotation={[0, 0, Math.PI / 4]}>
+          <octahedronGeometry args={[0.48]} />
+          <meshStandardMaterial color="#C1F283" emissive="#00A7C4" emissiveIntensity={0.35} flatShading />
+        </mesh>
+        <Label position={[0, 2.8, 0]} color="#00687A">Kristal Data · E</Label>
+      </group>
+    </group>
+  );
+}
+
+function IpoStation({ position, kind }: { position: [number, number, number]; kind: 'input' | 'process' | 'output' }) {
+  const colors = { input: '#00A7C4', process: '#8A6BBE', output: '#E09B3D' };
+  return (
+    <group position={position}>
+      <mesh castShadow receiveShadow position={[0, 0.45, 0]}>
+        <cylinderGeometry args={[1, 1.15, 0.9, 6]} />
+        <meshStandardMaterial color="#E6D9B8" flatShading />
+      </mesh>
+      <mesh castShadow position={[0, 1.35, 0]}>
+        <boxGeometry args={[0.95, 0.75, 0.75]} />
+        <meshStandardMaterial color={colors[kind]} flatShading />
+      </mesh>
+      {kind === 'input' && [-0.28, 0, 0.28].map((x) => (
+        <mesh key={x} position={[x, 1.76, 0.1]}>
+          <boxGeometry args={[0.18, 0.08, 0.2]} />
+          <meshStandardMaterial color="#fff" />
+        </mesh>
+      ))}
+      {kind === 'process' && (
+        <mesh position={[0, 1.35, 0.4]} rotation={[0, 0, Math.PI / 4]}>
+          <torusGeometry args={[0.3, 0.08, 6, 10]} />
+          <meshStandardMaterial color="#C1F283" />
+        </mesh>
+      )}
+      {kind === 'output' && (
+        <mesh position={[0, 1.35, 0.4]}>
+          <planeGeometry args={[0.65, 0.43]} />
+          <meshBasicMaterial color="#C1F283" />
+        </mesh>
+      )}
+      <Label position={[0, 2.55, 0]} color={colors[kind]}>{kind === 'input' ? 'MASUKAN' : kind === 'process' ? 'PROSES' : 'KELUARAN'} · E</Label>
+    </group>
+  );
+}
+
+function CyberZone() {
+  return (
+    <group position={[-9, 0, 4]}>
+      <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
+        <circleGeometry args={[3.4, 8]} />
+        <meshStandardMaterial color="#2C3A47" flatShading />
+      </mesh>
+      {[0, 1, 2, 3].map((index) => {
+        const angle = (index / 4) * Math.PI * 2;
+        return (
+          <mesh key={index} castShadow position={[Math.sin(angle) * 2.6, 1.2, Math.cos(angle) * 2.6]}>
+            <boxGeometry args={[0.48, 2.4, 0.48]} />
+            <meshStandardMaterial color={index % 2 ? '#00A7C4' : '#00687A'} emissive="#00A7C4" emissiveIntensity={0.15} />
+          </mesh>
+        );
+      })}
+      <mesh castShadow position={[0, 0.9, 0]}>
+        <octahedronGeometry args={[0.9]} />
+        <meshStandardMaterial color="#C1F283" emissive="#426905" emissiveIntensity={0.35} wireframe />
+      </mesh>
+      <Label position={[0, 3, 0]} color="#2C3A47">Zona Siber · E</Label>
+    </group>
+  );
+}
+
+function RegionBeacon({ regionId }: { regionId: string }) {
+  const region = getRegionContent(regionId);
+  const [x, z] = region.discoveryPosition;
+  return (
+    <group position={[x, 0, z]}>
+      <mesh castShadow receiveShadow position={[0, 0.35, 0]}>
+        <cylinderGeometry args={[0.85, 1, 0.7, 8]} />
+        <meshStandardMaterial color="#E7D8B5" flatShading />
+      </mesh>
+      <mesh castShadow position={[0, 1.45, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <octahedronGeometry args={[0.52]} />
+        <meshStandardMaterial color={region.theme.cliff} emissive={region.theme.cliff} emissiveIntensity={0.28} flatShading />
+      </mesh>
+      <mesh position={[0, 0.74, 0]}>
+        <torusGeometry args={[0.63, 0.06, 6, 18]} />
+        <meshStandardMaterial color="#C1F283" emissive="#C1F283" emissiveIntensity={0.35} />
+      </mesh>
+      <Label position={[0, 2.65, 0]} color={region.theme.cliff}>{region.discoveryName} · E</Label>
+    </group>
+  );
+}
+
+type ScenicKind = 'ruins' | 'highlands' | 'savannah' | 'crystals';
+
+function ScenicLocation({
+  position,
+  name,
+  color,
+  kind,
+}: {
+  position: [number, number, number];
+  name: string;
+  color: string;
+  kind: ScenicKind;
+}) {
+  return (
+    <group position={position}>
+      {kind === 'ruins' && (
+        <>
+          {[
+            { p: [-0.85, 1.05, 0] as [number, number, number], h: 2.1 },
+            { p: [0.75, 0.75, 0.25] as [number, number, number], h: 1.5 },
+            { p: [0, 0.55, -0.9] as [number, number, number], h: 1.1 },
+          ].map((pillar, index) => (
+            <group key={index}>
+              <mesh castShadow receiveShadow position={pillar.p}>
+                <cylinderGeometry args={[0.42, 0.55, pillar.h, 6]} />
+                <meshStandardMaterial color="#87907A" flatShading />
+              </mesh>
+              <mesh position={[pillar.p[0], pillar.p[1] + pillar.h / 2, pillar.p[2]]} scale={[1, 0.35, 1]}>
+                <icosahedronGeometry args={[0.5, 0]} />
+                <meshStandardMaterial color="#65734A" flatShading />
+              </mesh>
+            </group>
+          ))}
+          <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <circleGeometry args={[2.1, 10]} />
+            <meshStandardMaterial color="#7D9161" flatShading />
+          </mesh>
+        </>
+      )}
+
+      {kind === 'highlands' && (
+        <>
+          <mesh castShadow position={[-0.7, 0.65, 0]} rotation={[0.2, 0.4, 0.1]}>
+            <dodecahedronGeometry args={[1.05, 0]} />
+            <meshStandardMaterial color="#B67B2C" flatShading />
+          </mesh>
+          <mesh castShadow position={[0.85, 0.45, 0.25]}>
+            <dodecahedronGeometry args={[0.72, 0]} />
+            <meshStandardMaterial color="#D6A14A" flatShading />
+          </mesh>
+          <mesh castShadow position={[0.1, 1.65, -0.35]} rotation={[0, 0, Math.PI / 4]}>
+            <octahedronGeometry args={[0.52]} />
+            <meshStandardMaterial color="#F2D06B" emissive="#B67B2C" emissiveIntensity={0.25} flatShading />
+          </mesh>
+        </>
+      )}
+
+      {kind === 'savannah' && (
+        <>
+          <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <circleGeometry args={[2.5, 12]} />
+            <meshStandardMaterial color="#A7BD58" flatShading />
+          </mesh>
+          <Tree position={[-0.9, 0, -0.35]} scale={0.85} />
+          <Tree position={[1, 0, 0.45]} scale={0.65} />
+          {[-1.4, -0.8, 0.8, 1.45].map((x, index) => (
+            <mesh key={x} position={[x, 0.28, index % 2 ? 1.15 : -1.1]} rotation={[0, 0, index % 2 ? -0.2 : 0.2]}>
+              <coneGeometry args={[0.14, 0.65, 5]} />
+              <meshStandardMaterial color="#D5C45C" flatShading />
+            </mesh>
+          ))}
+        </>
+      )}
+
+      {kind === 'crystals' && (
+        <>
+          <mesh castShadow position={[-0.65, 0.65, 0]} rotation={[0, 0, -0.2]}>
+            <octahedronGeometry args={[0.75]} />
+            <meshStandardMaterial color="#B65D7C" emissive="#7E2D57" emissiveIntensity={0.25} flatShading />
+          </mesh>
+          <mesh castShadow position={[0.55, 0.95, 0.15]} rotation={[0, 0, 0.25]}>
+            <octahedronGeometry args={[0.9]} />
+            <meshStandardMaterial color="#8E4A79" emissive="#5C2A63" emissiveIntensity={0.3} flatShading />
+          </mesh>
+          <mesh castShadow position={[0.15, 0.45, -0.8]} rotation={[0.2, 0, 0.2]}>
+            <octahedronGeometry args={[0.5]} />
+            <meshStandardMaterial color="#D37A96" emissive="#9A4C73" emissiveIntensity={0.25} flatShading />
+          </mesh>
+          <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <circleGeometry args={[2.1, 9]} />
+            <meshStandardMaterial color="#6E5B70" flatShading />
+          </mesh>
+        </>
+      )}
+
+      <Label position={[0, 3.1, 0]} color={color}>{name}</Label>
+    </group>
+  );
+}
+
+function PathBetween({ from, to, width = 1.5 }: { from: [number, number]; to: [number, number]; width?: number }) {
+  const dx = to[0] - from[0];
+  const dz = to[1] - from[1];
+  const length = Math.sqrt(dx * dx + dz * dz);
+  const angle = Math.atan2(dx, dz);
+  return (
+    <mesh receiveShadow position={[(from[0] + to[0]) / 2, 0.025, (from[1] + to[1]) / 2]} rotation={[-Math.PI / 2, 0, angle]}>
+      <planeGeometry args={[width, length]} />
+      <meshStandardMaterial color="#DECDA6" flatShading />
+    </mesh>
+  );
+}
+
+export function Island({ regionId = 'caldera' }: { regionId?: string }) {
+  const region = getRegionContent(regionId);
+  return (
+    <group>
+      <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.25, 0]}>
+        <planeGeometry args={[180, 180]} />
+        <meshStandardMaterial color={region.theme.water} transparent opacity={0.92} roughness={0.35} metalness={0.05} />
+      </mesh>
+      <mesh receiveShadow position={[0, -1, 0]}>
+        <cylinderGeometry args={[20, 21.5, 2, 12]} />
+        <meshStandardMaterial color={region.theme.ground} flatShading />
+      </mesh>
+      <mesh receiveShadow position={[0, -0.8, 0]}>
+        <cylinderGeometry args={[21.7, 22.2, 1.1, 12]} />
+        <meshStandardMaterial color={region.theme.cliff} flatShading />
+      </mesh>
+      <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+        <circleGeometry args={[19.6, 12]} />
+        <meshStandardMaterial color={region.theme.ground} flatShading />
+      </mesh>
+
+      <PathBetween from={[0, 14]} to={[0, -4]} width={2.1} />
+      <PathBetween from={[0, 1]} to={[9, 5]} width={1.5} />
+      <PathBetween from={[0, 1]} to={[-9, 4]} width={1.5} />
+      <PathBetween from={[0, -3]} to={[-11, -9]} width={1.2} />
+      <PathBetween from={[1, -2]} to={[11, -8]} width={1.2} />
+      <PathBetween from={[0, 1]} to={[-15, 4]} width={1.1} />
+      <PathBetween from={[0, -3]} to={[1, -15]} width={1.1} />
+      <PathBetween from={[-1, 5]} to={[-12, 12]} width={1.1} />
+      <PathBetween from={[3, 5]} to={[5, 16]} width={1.1} />
+
+      <InfoCenter />
+      <IpoStation position={INTERACTABLES.input.position} kind="input" />
+      <IpoStation position={INTERACTABLES.process.position} kind="process" />
+      <IpoStation position={INTERACTABLES.output.position} kind="output" />
+      <CyberZone />
+      <RegionBeacon regionId={regionId} />
+
+      {regionId === 'caldera' && <Building position={[-12, 0, -10]} color="#9A6C53" roof="#4C3D47" label="Caldera Citadel" />}
+      {regionId === 'candy' && <Building position={[12, 0, -9]} color="#F3D4C4" roof="#B65D65" label="Candy Cane Isle" />}
+      {regionId === 'palm' && <Building position={[12, 0, 11]} color="#D7B584" roof="#426905" label="Palm Cove Hut" />}
+      {regionId === 'violet' && <group position={[-13, 0, -3]}>
+        {[0, 1, 2, 3, 4].map((index) => (
+          <mesh key={index} castShadow position={[Math.sin(index * 1.7) * 2, 0.5 + (index % 2) * 0.35, Math.cos(index * 1.7) * 2]}>
+            <sphereGeometry args={[0.55, 7, 5]} />
+            <meshStandardMaterial color={index % 2 ? '#9A79B8' : '#77558F'} flatShading />
+          </mesh>
+        ))}
+        <Label position={[0, 2.3, 0]} color="#77558F">Violet Spore Grove</Label>
+      </group>}
+
+      {regionId === 'mossy' && <ScenicLocation position={[-15, 0, 4]} name="Mossy Ruins" color="#65734A" kind="ruins" />}
+      {regionId === 'sunstone' && <ScenicLocation position={[1, 0, -15]} name="Sunstone Highlands" color="#B67B2C" kind="highlands" />}
+      {regionId === 'savannah' && <ScenicLocation position={[-12, 0, 12]} name="Emerald Savannah" color="#4F8A3D" kind="savannah" />}
+      {regionId === 'ruby' && <ScenicLocation position={[5, 0, 16]} name="Ruby Crystal Caves" color="#9A4C73" kind="crystals" />}
+
+      <Tree position={[-5, 0, -12]} scale={1.1} pine />
+      <Tree position={[-15, 0, -6]} scale={0.9} />
+      <Tree position={[-16, 0, 9]} scale={1.15} pine />
+      <Tree position={[-7, 0, 12]} scale={0.85} />
+      <Tree position={[4, 0, 14]} scale={1.05} />
+      <Tree position={[15, 0, 7]} scale={0.9} />
+      <Tree position={[15, 0, -2]} scale={1.1} pine />
+      <Tree position={[5, 0, -13]} scale={0.9} />
+      <Tree position={[-4, 0, 7]} scale={0.75} />
+      <Palm position={[14, 0, 12]} />
+      <Palm position={[10, 0, 13]} />
+      <Rock position={[-3, 0.35, 10]} scale={0.9} />
+      <Rock position={[5, 0.25, -9]} scale={0.65} />
+      <Rock position={[14, 0.3, 0]} scale={0.8} />
+
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[19.5, 0.2, 19.5]} position={[0, -0.2, 0]} />
+        <CuboidCollider args={[1.8, 2, 1.6]} position={[0, 1, -8]} />
+        <CuboidCollider args={[1.7, 2, 1.5]} position={[-12, 1, -10]} />
+        <CuboidCollider args={[1.7, 2, 1.5]} position={[12, 1, -9]} />
+        <CuboidCollider args={[1.7, 2, 1.5]} position={[12, 1, 11]} />
+      </RigidBody>
+    </group>
+  );
+}
+
+export function nearestInteractable(position: THREE.Vector3, regionId = 'caldera') {
+  let nearest: { id: string; distance: number } | null = null;
+  for (const [id, item] of Object.entries(INTERACTABLES)) {
+    const dx = position.x - item.position[0];
+    const dz = position.z - item.position[2];
+    const distance = Math.sqrt(dx * dx + dz * dz);
+    if (distance < 2.7 && (!nearest || distance < nearest.distance)) nearest = { id, distance };
+  }
+  const region = getRegionContent(regionId);
+  const discoveryDistance = Math.hypot(
+    position.x - region.discoveryPosition[0],
+    position.z - region.discoveryPosition[1],
+  );
+  if (discoveryDistance < 2.7 && (!nearest || discoveryDistance < nearest.distance)) {
+    nearest = { id: 'discovery', distance: discoveryDistance };
+  }
+  return nearest?.id || null;
+}
