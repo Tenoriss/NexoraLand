@@ -37,7 +37,7 @@ import { Badge, Button, Logo, Modal, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
 import { useGame } from '../context/GameContext';
 import { api, Mission, UsbControllerResult, UsbDevice } from '../lib/api';
-import { CameraControl, CameraMode, ControllerInput, emptyInput, GameScene } from '../game/GameScene';
+import { CameraControl, CameraMode, ControllerInput, emptyInput, GameScene, getDefaultCameraYaw } from '../game/GameScene';
 import { EmoteId } from '../game/CharacterModel';
 import { INTERACTABLES } from '../game/Island';
 import { MissionDialog } from '../components/MissionDialog';
@@ -100,7 +100,7 @@ export default function GameWorld() {
   const regionContent = getRegionContent(regionId);
   const region = typeof location.state?.region === 'string' ? location.state.region : regionContent.name;
   const inputRef = useRef<ControllerInput>({ ...emptyInput });
-  const cameraRef = useRef<CameraControl>({ yaw: 0, pitch: 0.32, distance: 8, mode: 'tpp' });
+  const cameraRef = useRef<CameraControl>({ yaw: getDefaultCameraYaw(spawn), pitch: 0.34, distance: 8, mode: 'tpp' });
   const emoteRef = useRef<{ name: EmoteId | null; startedAt: number }>({ name: null, startedAt: 0 });
   const inputEnabled = useRef(true);
   const dragging = useRef(false);
@@ -440,7 +440,7 @@ export default function GameWorld() {
     setCameraMode((current) => {
       const next: CameraMode = current === 'tpp' ? 'fpp' : 'tpp';
       cameraRef.current.mode = next;
-      cameraRef.current.pitch = next === 'fpp' ? 0.05 : 0.32;
+      cameraRef.current.pitch = next === 'fpp' ? 0.04 : 0.34;
       return next;
     });
   }, []);
@@ -454,7 +454,7 @@ export default function GameWorld() {
     }
     if (cameraRef.current.mode === 'fpp') {
       cameraRef.current.mode = 'tpp';
-      cameraRef.current.pitch = 0.32;
+      cameraRef.current.pitch = 0.34;
       setCameraMode('tpp');
     }
     emoteRef.current = { name: id, startedAt: performance.now() / 1000 };
@@ -507,8 +507,10 @@ export default function GameWorld() {
   return (
     <div
       className="relative h-screen w-screen select-none overflow-hidden bg-[#B9DDE2]"
+      onContextMenu={(event) => event.preventDefault()}
       onPointerDown={(event) => {
-        if ((event.target as HTMLElement).tagName !== 'CANVAS' || event.button !== 0) return;
+        if ((event.target as HTMLElement).tagName !== 'CANVAS') return;
+        if (event.button !== 0 && event.button !== 2) return;
         dragging.current = true;
         lastPointer.current = { x: event.clientX, y: event.clientY };
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -518,16 +520,16 @@ export default function GameWorld() {
         const dx = event.clientX - lastPointer.current.x;
         const dy = event.clientY - lastPointer.current.y;
         lastPointer.current = { x: event.clientX, y: event.clientY };
-        cameraRef.current.yaw -= dx * 0.005;
-        const minPitch = cameraRef.current.mode === 'fpp' ? -0.65 : -0.1;
-        const maxPitch = cameraRef.current.mode === 'fpp' ? 0.72 : 0.85;
-        cameraRef.current.pitch = Math.max(minPitch, Math.min(maxPitch, cameraRef.current.pitch + dy * 0.003));
+        cameraRef.current.yaw -= dx * 0.0055;
+        const minPitch = cameraRef.current.mode === 'fpp' ? -0.72 : 0.08;
+        const maxPitch = cameraRef.current.mode === 'fpp' ? 0.76 : 1.12;
+        cameraRef.current.pitch = Math.max(minPitch, Math.min(maxPitch, cameraRef.current.pitch + dy * 0.0038));
       }}
       onPointerUp={() => { dragging.current = false; }}
       onPointerCancel={() => { dragging.current = false; }}
       onWheel={(event) => {
         if (cameraRef.current.mode === 'fpp') return;
-        cameraRef.current.distance = Math.max(4.5, Math.min(13, cameraRef.current.distance + event.deltaY * 0.008));
+        cameraRef.current.distance = Math.max(4.2, Math.min(13.5, cameraRef.current.distance + event.deltaY * 0.005));
       }}
     >
       <GameErrorBoundary>
@@ -658,8 +660,9 @@ export default function GameWorld() {
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">E</kbd> Berinteraksi</span>
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">B</kbd> Emote</span>
           <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">V</kbd> {cameraMode === 'tpp' ? 'FPP' : 'TPP'}</span>
+          <span className="text-[9px] font-bold text-teal-dark/60"><kbd className="font-mono text-teal">R</kbd> Reset Kamera</span>
           <span className="h-4 w-px bg-teal/15" />
-          <span className="text-[9px] text-teal-dark/40">Geser untuk melihat{cameraMode === 'tpp' ? ' · Gulir untuk zum' : ''}</span>
+          <span className="text-[9px] text-teal-dark/40">Geser / Panah untuk lihat{cameraMode === 'tpp' ? ' · Gulir zum' : ''}</span>
         </div>
 
         <div className="pointer-events-auto absolute bottom-5 right-5 z-20 flex flex-col items-end gap-2">

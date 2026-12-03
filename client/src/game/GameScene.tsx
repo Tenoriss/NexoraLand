@@ -24,6 +24,18 @@ export interface CameraControl {
   mode: CameraMode;
 }
 
+export function getDefaultCameraYaw(spawn: [number, number]): number {
+  return Math.atan2(spawn[0], spawn[1]);
+}
+
+const CAMERA_OBSTACLES: ReadonlyArray<{ x: number; z: number; r: number }> = [
+  { x: 0, z: 1, r: 2.9 },
+  { x: 9, z: -4, r: 1.9 },
+  { x: 9, z: 4, r: 1.9 },
+  { x: 0, z: 9, r: 1.9 },
+  { x: -9, z: 4, r: 2.6 },
+];
+
 const emptyInput: ControllerInput = { x: 0, y: 0, jump: false, run: false, interact: false };
 
 const _forwardVec = new THREE.Vector3();
@@ -69,18 +81,41 @@ const Player = memo(function Player({
   const previousJump = useRef(false);
   const previousControllerInteract = useRef(false);
   const nearest = useRef<string | null>(null);
-  const smoothedTarget = useRef(new THREE.Vector3(spawn[0], 1.5, spawn[1]));
+  const smoothedTarget = useRef(new THREE.Vector3(spawn[0], 1.55, spawn[1]));
+  const smoothedCam = useRef({
+    yaw: cameraRef.current.yaw,
+    pitch: cameraRef.current.pitch,
+    distance: cameraRef.current.distance,
+  });
+  const prevCameraMode = useRef<CameraMode>(cameraRef.current.mode);
   const motionRef = useRef({ moving: false, running: false });
   const { camera } = useThree();
 
   useEffect(() => {
+    const defaultYaw = getDefaultCameraYaw(spawn);
+    cameraRef.current.yaw = defaultYaw;
+    smoothedCam.current.yaw = defaultYaw;
+    smoothedCam.current.pitch = cameraRef.current.pitch;
+    smoothedCam.current.distance = cameraRef.current.distance;
+  }, [regionId, spawn, cameraRef]);
+
+  useEffect(() => {
     const down = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       keys.current[event.code] = true;
+      if (event.code.startsWith('Arrow')) {
+        event.preventDefault();
+      }
       if (event.code === 'Space') {
         event.preventDefault();
         if (!event.repeat) keyboardJump.current = true;
       }
       if (event.code === 'KeyE' && !event.repeat) keyboardInteract.current = true;
+      if (event.code === 'KeyR' && !event.repeat && inputRefEnabled.current) {
+        cameraRef.current.yaw = getDefaultCameraYaw(spawn);
+        cameraRef.current.pitch = cameraRef.current.mode === 'fpp' ? 0.04 : 0.34;
+        cameraRef.current.distance = 8;
+      }
     };
     const up = (event: KeyboardEvent) => {
       keys.current[event.code] = false;
@@ -91,7 +126,7 @@ const Player = memo(function Player({
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, []);
+  }, [spawn, cameraRef, inputRefEnabled]);
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
@@ -112,7 +147,33 @@ const Player = memo(function Player({
       forward /= magnitude;
     }
 
-    const yaw = cameraRef.current.yaw;
+    const isFpp = cameraRef.current.mode === 'fpp';
+    if (enabled) {
+      const yawTurn = (keys.current.ArrowLeft ? 1 : 0) - (keys.current.ArrowRight ? 1 : 0);
+      if (yawTurn !== 0) {
+        cameraRef.current.yaw += yawTurn * 1.9 * delta;
+      }
+      const pitchTurn = (keys.current.ArrowDown ? 1 : 0) - (keys.current.ArrowUp ? 1 : 0);
+      if (pitchTurn !== 0) {
+        const minP = isFpp ? -0.72 : 0.08;
+        const maxP = isFpp ? 0.76 : 1.12;
+        cameraRef.current.pitch = THREE.MathUtils.clamp(
+          cameraRef.current.pitch + pitchTurn * 1.25 * delta,
+          minP,
+          maxP,
+        );
+      }
+    }
+
+    const yawDiff = Math.atan2(
+      Math.sin(cameraRef.current.yaw - smoothedCam.current.yaw),
+      Math.cos(cameraRef.current.yaw - smoothedCam.current.yaw),
+    );
+    smoothedCam.current.yaw += yawDiff * (1 - Math.exp(-18 * delta));
+    smoothedCam.current.pitch = THREE.MathUtils.damp(smoothedCam.current.pitch, cameraRef.current.pitch, 18, delta);
+    smoothedCam.current.distance = THREE.MathUtils.damp(smoothedCam.current.distance, cameraRef.current.distance, 16, delta);
+
+    const yaw = smoothedCam.current.yaw;
     _forwardVec.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     _rightVec.set(Math.cos(yaw), 0, -Math.sin(yaw));
     _moveDir.copy(_forwardVec).multiplyScalar(forward).addScaledVector(_rightVec, side);
@@ -155,7 +216,6 @@ const Player = memo(function Player({
 
     body.setLinvel({ x: vx, y: nextYVelocity, z: vz }, true);
 
-    const isFpp = cameraRef.current.mode === 'fpp';
     if (model.current) {
       model.current.visible = !isFpp;
       if (isFpp) {
@@ -191,10 +251,11 @@ const Player = memo(function Player({
     }
 
     if (isFpp) {
+      prevCameraMode.current = 'fpp';
       _camTarget.set(position.x, position.y + 1.12, position.z);
       smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-26 * delta));
       camera.position.copy(smoothedTarget.current);
-      const pitch = THREE.MathUtils.clamp(cameraRef.current.pitch, -0.65, 0.72);
+      const pitch = THREE.MathUtils.clamp(smoothedCam.current.pitch, -0.72, 0.76);
       const cosPitch = Math.cos(pitch);
       _camLookAt.set(
         smoothedTarget.current.x - Math.sin(yaw) * cosPitch * 6,
@@ -203,15 +264,43 @@ const Player = memo(function Player({
       );
       camera.lookAt(_camLookAt);
     } else {
-      _camTarget.set(position.x, position.y + 0.8, position.z);
-      smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-16 * delta));
-      const { distance, pitch } = cameraRef.current;
+      const switchedFromFpp = prevCameraMode.current !== 'tpp';
+      prevCameraMode.current = 'tpp';
+      _camTarget.set(position.x, position.y + 0.85, position.z);
+      if (switchedFromFpp) {
+        smoothedTarget.current.copy(_camTarget);
+      } else {
+        smoothedTarget.current.lerp(_camTarget, 1 - Math.exp(-16 * delta));
+      }
+
+      const pitch = THREE.MathUtils.clamp(smoothedCam.current.pitch, 0.08, 1.12);
+      let distance = smoothedCam.current.distance;
+      const cosPitch = Math.cos(pitch);
+      const sinPitch = Math.sin(pitch);
+
+      for (const obs of CAMERA_OBSTACLES) {
+        const camX = smoothedTarget.current.x + Math.sin(yaw) * cosPitch * distance;
+        const camZ = smoothedTarget.current.z + Math.cos(yaw) * cosPitch * distance;
+        const camY = smoothedTarget.current.y + 0.35 + sinPitch * distance;
+        if (camY < 3.6) {
+          const dx = camX - obs.x;
+          const dz = camZ - obs.z;
+          if (dx * dx + dz * dz < obs.r * obs.r) {
+            distance = Math.max(3.6, distance - 2.2);
+          }
+        }
+      }
+
       _camDesired.set(
-        smoothedTarget.current.x + Math.sin(yaw) * distance,
-        Math.max(1.4, smoothedTarget.current.y + 1.2 + pitch * distance),
-        smoothedTarget.current.z + Math.cos(yaw) * distance,
+        smoothedTarget.current.x + Math.sin(yaw) * cosPitch * distance,
+        Math.max(1.25, smoothedTarget.current.y + 0.35 + sinPitch * distance),
+        smoothedTarget.current.z + Math.cos(yaw) * cosPitch * distance,
       );
-      camera.position.lerp(_camDesired, 1 - Math.exp(-12 * delta));
+      if (switchedFromFpp) {
+        camera.position.copy(_camDesired);
+      } else {
+        camera.position.lerp(_camDesired, 1 - Math.exp(-14 * delta));
+      }
       camera.lookAt(smoothedTarget.current);
     }
   });
@@ -271,11 +360,17 @@ export const GameScene = memo(function GameScene({
   regionId?: string;
 }) {
   const region = getRegionContent(regionId);
+  const initialYaw = getDefaultCameraYaw(spawn);
+  const initialPitch = 0.34;
+  const initialDistance = 8;
+  const initialCamX = spawn[0] + Math.sin(initialYaw) * Math.cos(initialPitch) * initialDistance;
+  const initialCamY = 1.9 + Math.sin(initialPitch) * initialDistance;
+  const initialCamZ = spawn[1] + Math.cos(initialYaw) * Math.cos(initialPitch) * initialDistance;
   return (
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
       dpr={[1, 1.25]}
-      camera={{ position: [spawn[0], 4.6, spawn[1] + 8], fov: 48, near: 0.1, far: 160 }}
+      camera={{ position: [initialCamX, initialCamY, initialCamZ], fov: 48, near: 0.1, far: 160 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       className="canvas-container"
     >
