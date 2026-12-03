@@ -13,6 +13,9 @@ export interface RememberedProfile {
 
 export function getRememberedProfile(): RememberedProfile {
   try {
+    if (localStorage.getItem(REMEMBER_ME_KEY) !== '1') {
+      return { playerName: '', schoolName: '' };
+    }
     const raw = localStorage.getItem(REMEMBER_PROFILE_KEY);
     if (!raw) return { playerName: '', schoolName: '' };
     const parsed = JSON.parse(raw);
@@ -33,8 +36,8 @@ function writeAuthStorage(key: string, value: string | null, remember: boolean) 
   }
 }
 
-function readAuthStorage(key: string) {
-  return localStorage.getItem(key) || sessionStorage.getItem(key);
+function readAuthStorage(key: string, remember: boolean) {
+  return sessionStorage.getItem(key) || (remember ? localStorage.getItem(key) : null);
 }
 
 interface GameContextValue {
@@ -60,12 +63,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<GameSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [rememberMe, setRememberMeState] = useState(
-    () => localStorage.getItem(REMEMBER_ME_KEY) !== '0',
+    () => localStorage.getItem(REMEMBER_ME_KEY) === '1',
   );
 
   useEffect(() => {
-    const playerId = readAuthStorage(PLAYER_ID_KEY);
-    const savedSession = readAuthStorage(SESSION_KEY);
+    const remembered = localStorage.getItem(REMEMBER_ME_KEY) === '1';
+    if (!remembered) {
+      localStorage.removeItem(PLAYER_ID_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(REMEMBER_PROFILE_KEY);
+    }
+    const playerId = readAuthStorage(PLAYER_ID_KEY, remembered);
+    const savedSession = readAuthStorage(SESSION_KEY, remembered);
     if (savedSession) {
       try {
         setSession(JSON.parse(savedSession));
@@ -163,6 +172,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const logoutPlayer = useCallback(() => {
     writeAuthStorage(PLAYER_ID_KEY, null, true);
     writeAuthStorage(SESSION_KEY, null, true);
+    localStorage.removeItem(REMEMBER_PROFILE_KEY);
+    localStorage.setItem(REMEMBER_ME_KEY, '0');
+    setRememberMeState(false);
     setPlayer(null);
     setSession(null);
   }, []);
