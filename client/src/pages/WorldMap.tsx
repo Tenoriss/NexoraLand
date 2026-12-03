@@ -44,7 +44,7 @@ const locations = [
     id: 'mossy',
     name: 'Mossy Ruins',
     position: [36, 32],
-    spawn: [-11, 4],
+    spawn: [-12.5, 5.4],
     color: '#65734A',
     icon: Landmark,
   },

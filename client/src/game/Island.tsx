@@ -1,16 +1,39 @@
 import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { RigidBody, CuboidCollider } from '@react-three/rapier';
+import { RigidBody, CuboidCollider, CylinderCollider } from '@react-three/rapier';
 import * as THREE from 'three';
 import { getRegionContent } from './regions';
 
 export const INTERACTABLES = {
-  'data-center': { position: [0, 0, -4.8] as [number, number, number], label: 'Pusat Informasi', mission: 'data-explorer' },
-  input: { position: [7, 0, 1] as [number, number, number], label: 'Stasiun Masukan', mission: 'input-process-output' },
-  process: { position: [11, 0, 5] as [number, number, number], label: 'Stasiun Proses', mission: 'input-process-output' },
-  output: { position: [7, 0, 9] as [number, number, number], label: 'Stasiun Keluaran', mission: 'input-process-output' },
-  cyber: { position: [-9, 0, 4] as [number, number, number], label: 'Zona Siber', mission: 'cyber-guardian' },
+  'data-center': { position: [0, 0, -4.8] as [number, number, number], label: 'Pusat Informasi', mission: 'data-explorer', range: 2.9 },
+  input: { position: [7, 0, 1] as [number, number, number], label: 'Stasiun Masukan', mission: 'input-process-output', range: 2.9 },
+  process: { position: [11, 0, 5] as [number, number, number], label: 'Stasiun Proses', mission: 'input-process-output', range: 2.9 },
+  output: { position: [7, 0, 9] as [number, number, number], label: 'Stasiun Keluaran', mission: 'input-process-output', range: 2.9 },
+  cyber: { position: [-9, 0, 4] as [number, number, number], label: 'Zona Siber', mission: 'cyber-guardian', range: 3.6 },
 };
+
+const TREES: { position: [number, number, number]; scale: number; pine?: boolean }[] = [
+  { position: [-5, 0, -12], scale: 1.1, pine: true },
+  { position: [-15, 0, -6], scale: 0.9 },
+  { position: [-16, 0, 9], scale: 1.15, pine: true },
+  { position: [-7, 0, 12], scale: 0.85 },
+  { position: [4, 0, 14], scale: 1.05 },
+  { position: [15, 0, 7], scale: 0.9 },
+  { position: [15, 0, -2], scale: 1.1, pine: true },
+  { position: [5, 0, -13], scale: 0.9 },
+  { position: [-4, 0, 7], scale: 0.75 },
+];
+
+const PALMS: [number, number, number][] = [
+  [14, 0, 12],
+  [10, 0, 13],
+];
+
+const ROCKS: { position: [number, number, number]; scale: number }[] = [
+  { position: [-3, 0.35, 10], scale: 0.9 },
+  { position: [5, 0.25, -9], scale: 0.65 },
+  { position: [14, 0.3, 0], scale: 0.8 },
+];
 
 const labelTextureCache = new Map<string, { texture: THREE.CanvasTexture; aspect: number }>();
 
@@ -464,27 +487,102 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
       {regionId === 'savannah' && <ScenicLocation position={[-12, 0, 12]} name="Emerald Savannah" color="#4F8A3D" kind="savannah" />}
       {regionId === 'ruby' && <ScenicLocation position={[5, 0, 16]} name="Ruby Crystal Caves" color="#9A4C73" kind="crystals" />}
 
-      <Tree position={[-5, 0, -12]} scale={1.1} pine />
-      <Tree position={[-15, 0, -6]} scale={0.9} />
-      <Tree position={[-16, 0, 9]} scale={1.15} pine />
-      <Tree position={[-7, 0, 12]} scale={0.85} />
-      <Tree position={[4, 0, 14]} scale={1.05} />
-      <Tree position={[15, 0, 7]} scale={0.9} />
-      <Tree position={[15, 0, -2]} scale={1.1} pine />
-      <Tree position={[5, 0, -13]} scale={0.9} />
-      <Tree position={[-4, 0, 7]} scale={0.75} />
-      <Palm position={[14, 0, 12]} />
-      <Palm position={[10, 0, 13]} />
-      <Rock position={[-3, 0.35, 10]} scale={0.9} />
-      <Rock position={[5, 0.25, -9]} scale={0.65} />
-      <Rock position={[14, 0.3, 0]} scale={0.8} />
+      {TREES.map((tree, index) => (
+        <Tree key={index} position={tree.position} scale={tree.scale} pine={tree.pine} />
+      ))}
+      {PALMS.map((pos, index) => (
+        <Palm key={index} position={pos} />
+      ))}
+      {ROCKS.map((rock, index) => (
+        <Rock key={index} position={rock.position} scale={rock.scale} />
+      ))}
 
       <RigidBody type="fixed" colliders={false}>
+        {/* Ground slab */}
         <CuboidCollider args={[19.5, 0.2, 19.5]} position={[0, -0.2, 0]} />
-        <CuboidCollider args={[1.8, 2, 1.6]} position={[0, 1, -8]} />
-        <CuboidCollider args={[1.7, 2, 1.5]} position={[-12, 1, -10]} />
-        <CuboidCollider args={[1.7, 2, 1.5]} position={[12, 1, -9]} />
-        <CuboidCollider args={[1.7, 2, 1.5]} position={[12, 1, 11]} />
+
+        {/* Information Center building & Kristal Data pedestal */}
+        <CuboidCollider args={[1.7, 1.5, 1.45]} position={[0, 1.5, -8]} />
+        <CylinderCollider args={[0.9, 0.92]} position={[0, 0.9, -4.8]} />
+
+        {/* IPO stations */}
+        <CylinderCollider args={[0.9, 1.15]} position={[7, 0.9, 1]} />
+        <CylinderCollider args={[0.9, 1.15]} position={[11, 0.9, 5]} />
+        <CylinderCollider args={[0.9, 1.15]} position={[7, 0.9, 9]} />
+
+        {/* Cyber Zone 4 pillars & core */}
+        {[0, 1, 2, 3].map((index) => {
+          const angle = (index / 4) * Math.PI * 2;
+          return (
+            <CuboidCollider
+              key={`cyber-pillar-${index}`}
+              args={[0.26, 1.2, 0.26]}
+              position={[-9 + Math.sin(angle) * 2.6, 1.2, 4 + Math.cos(angle) * 2.6]}
+            />
+          );
+        })}
+        <CylinderCollider args={[0.9, 0.78]} position={[-9, 0.9, 4]} />
+
+        {/* Active Region Beacon */}
+        <CylinderCollider args={[0.9, 1.02]} position={[region.discoveryPosition[0], 0.9, region.discoveryPosition[1]]} />
+
+        {/* Region-specific landmarks */}
+        {regionId === 'caldera' && <CuboidCollider args={[1.7, 1.5, 1.45]} position={[-12, 1.5, -10]} />}
+        {regionId === 'candy' && <CuboidCollider args={[1.7, 1.5, 1.45]} position={[12, 1.5, -9]} />}
+        {regionId === 'palm' && <CuboidCollider args={[1.7, 1.5, 1.45]} position={[12, 1.5, 11]} />}
+        {regionId === 'violet' &&
+          [0, 1, 2, 3, 4].map((index) => (
+            <CylinderCollider
+              key={`violet-${index}`}
+              args={[0.6, 0.55]}
+              position={[-13 + Math.sin(index * 1.7) * 2, 0.6, -3 + Math.cos(index * 1.7) * 2]}
+            />
+          ))}
+        {regionId === 'mossy' && (
+          <>
+            <CylinderCollider args={[1.05, 0.52]} position={[-15.85, 1.05, 4]} />
+            <CylinderCollider args={[0.8, 0.52]} position={[-14.25, 0.8, 4.25]} />
+            <CylinderCollider args={[0.6, 0.52]} position={[-15, 0.6, 3.1]} />
+          </>
+        )}
+        {regionId === 'sunstone' && (
+          <>
+            <CylinderCollider args={[0.75, 0.95]} position={[0.3, 0.75, -15]} />
+            <CylinderCollider args={[0.55, 0.65]} position={[1.85, 0.55, -14.75]} />
+          </>
+        )}
+        {regionId === 'savannah' && (
+          <>
+            <CylinderCollider args={[0.9, 0.3]} position={[-12.9, 0.9, 11.65]} />
+            <CylinderCollider args={[0.9, 0.25]} position={[-11, 0.9, 12.45]} />
+          </>
+        )}
+        {regionId === 'ruby' && (
+          <>
+            <CylinderCollider args={[0.75, 0.65]} position={[4.35, 0.75, 16]} />
+            <CylinderCollider args={[0.95, 0.75]} position={[5.55, 0.95, 16.15]} />
+            <CylinderCollider args={[0.55, 0.45]} position={[5.15, 0.55, 15.2]} />
+          </>
+        )}
+
+        {/* Trees, palms & rocks */}
+        {TREES.map((tree, index) => (
+          <CylinderCollider
+            key={`tree-col-${index}`}
+            args={[1.0, 0.28 * tree.scale]}
+            position={[tree.position[0], 1.0, tree.position[2]]}
+          />
+        ))}
+        {PALMS.map((pos, index) => (
+          <CylinderCollider key={`palm-col-${index}`} args={[1.2, 0.26]} position={[pos[0], 1.2, pos[2]]} />
+        ))}
+        {ROCKS.map((rock, index) => (
+          <CylinderCollider
+            key={`rock-col-${index}`}
+            args={[0.55, 0.6 * rock.scale]}
+            position={[rock.position[0], 0.55, rock.position[2]]}
+          />
+        ))}
       </RigidBody>
     </group>
   );
@@ -496,14 +594,14 @@ export function nearestInteractable(position: THREE.Vector3, regionId = 'caldera
     const dx = position.x - item.position[0];
     const dz = position.z - item.position[2];
     const distance = Math.sqrt(dx * dx + dz * dz);
-    if (distance < 2.7 && (!nearest || distance < nearest.distance)) nearest = { id, distance };
+    if (distance < item.range && (!nearest || distance < nearest.distance)) nearest = { id, distance };
   }
   const region = getRegionContent(regionId);
   const discoveryDistance = Math.hypot(
     position.x - region.discoveryPosition[0],
     position.z - region.discoveryPosition[1],
   );
-  if (discoveryDistance < 2.7 && (!nearest || discoveryDistance < nearest.distance)) {
+  if (discoveryDistance < 2.9 && (!nearest || discoveryDistance < nearest.distance)) {
     nearest = { id: 'discovery', distance: discoveryDistance };
   }
   return nearest?.id || null;

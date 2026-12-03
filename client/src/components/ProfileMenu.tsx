@@ -100,10 +100,12 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
         aria-haspopup="menu"
         className={`flex items-center gap-2 rounded-2xl border border-teal/15 bg-white/95 text-teal-dark shadow-soft transition hover:border-teal/35 hover:bg-white ${compact ? 'px-3 py-2' : 'px-3.5 py-2'}`}
       >
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-teal font-display text-sm text-white">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-teal font-sans text-xs font-bold text-white">
           {initial}
         </span>
-        <span className="max-w-[7.5rem] truncate text-xs font-bold">{player.player_name}</span>
+        <span className={`truncate text-xs font-bold ${compact ? 'hidden max-w-[6.5rem] xl:inline' : 'max-w-[7.5rem]'}`}>
+          {player.player_name}
+        </span>
         <ChevronDown size={14} className={`text-teal/60 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
