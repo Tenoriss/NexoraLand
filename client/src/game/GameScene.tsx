@@ -23,6 +23,7 @@ export interface CameraControl {
   distance: number;
   mode: CameraMode;
   fov?: number;
+  manualOrbit?: boolean;
 }
 
 export function getDefaultCameraYaw(spawn: [number, number]): number {
@@ -107,7 +108,8 @@ const Player = memo(function Player({
       if (event.code === 'KeyR' && !event.repeat && inputRefEnabled.current) {
         cameraRef.current.yaw = getDefaultCameraYaw(spawn);
         cameraRef.current.pitch = cameraRef.current.mode === 'fpp' ? 0.04 : 0.34;
-        cameraRef.current.distance = 8;
+        cameraRef.current.distance = 9.8;
+        cameraRef.current.fov = cameraRef.current.mode === 'fpp' ? 52 : 50;
       }
     };
     const up = (event: KeyboardEvent) => {
@@ -145,6 +147,9 @@ const Player = memo(function Player({
       const yawTurn = (keys.current.ArrowLeft ? 1 : 0) - (keys.current.ArrowRight ? 1 : 0);
       if (yawTurn !== 0) {
         cameraRef.current.yaw += yawTurn * 1.9 * delta;
+      } else if (!cameraRef.current.manualOrbit && Math.abs(side) > 0.06) {
+        // Auto-follow camera smoothly toward left/right movement direction
+        cameraRef.current.yaw -= side * 1.45 * delta;
       }
       const pitchTurn = (keys.current.ArrowDown ? 1 : 0) - (keys.current.ArrowUp ? 1 : 0);
       if (pitchTurn !== 0) {

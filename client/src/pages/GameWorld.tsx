@@ -586,6 +586,7 @@ export default function GameWorld() {
         if ((event.target as HTMLElement).tagName !== 'CANVAS') return;
         if (event.button !== 0 && event.button !== 2) return;
         dragging.current = true;
+        cameraRef.current.manualOrbit = true;
         lastPointer.current = { x: event.clientX, y: event.clientY };
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
       }}
@@ -599,8 +600,14 @@ export default function GameWorld() {
         const maxPitch = cameraRef.current.mode === 'fpp' ? 0.76 : 1.12;
         cameraRef.current.pitch = Math.max(minPitch, Math.min(maxPitch, cameraRef.current.pitch + dy * 0.0038));
       }}
-      onPointerUp={() => { dragging.current = false; }}
-      onPointerCancel={() => { dragging.current = false; }}
+      onPointerUp={() => {
+        dragging.current = false;
+        cameraRef.current.manualOrbit = false;
+      }}
+      onPointerCancel={() => {
+        dragging.current = false;
+        cameraRef.current.manualOrbit = false;
+      }}
       onWheel={(event) => {
         if (cameraRef.current.mode === 'fpp') return;
         cameraRef.current.distance = Math.max(4.0, Math.min(13.5, cameraRef.current.distance + event.deltaY * 0.005));
