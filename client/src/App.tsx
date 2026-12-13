@@ -14,8 +14,14 @@ const GameWorld = lazy(() => import('./pages/GameWorld'));
 
 function RequirePlayer({ children }: { children: React.ReactNode }) {
   const { player, loading } = useGame();
+  const location = useLocation();
   if (loading) return <LoadingScreen />;
-  if (!player) return <Navigate to="/" replace />;
+  if (!player) {
+    if (location.pathname === '/play') {
+      sessionStorage.setItem('nexora_pending_invite', `${location.pathname}${location.search}`);
+    }
+    return <Navigate to="/" replace />;
+  }
   return <>{children}</>;
 }
 

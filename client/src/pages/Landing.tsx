@@ -252,6 +252,8 @@ function RegistrationScreen() {
   const [submitting, setSubmitting] = useState(false);
   const { notify } = useToast();
   const navigate = useNavigate();
+  const pendingInvite = sessionStorage.getItem('nexora_pending_invite');
+  const invitedRoom = pendingInvite ? new URLSearchParams(pendingInvite.split('?')[1] || '').get('room') : null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -266,7 +268,7 @@ function RegistrationScreen() {
     setSubmitting(true);
     try {
       await register(playerName.trim(), schoolName.trim(), remember);
-      notify('Pemain siap! Sekarang pilih penjelajah clay-mu.', 'success');
+      notify('Pemain siap! Sekarang pilih penjelajah pikselmu.', 'success');
       navigate('/studio');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Petualangan tidak dapat dimulai.', 'error');
@@ -300,7 +302,7 @@ function RegistrationScreen() {
             Belajar. Jelajah.<br /><span className="text-teal">Terhubung.</span>
           </h1>
           <p className="mt-5 max-w-lg text-sm leading-6 text-teal-dark/60 sm:text-base">
-            Pulau kecil penuh ide besar. Masukkan data pemain, pilih penjelajah clay, tentukan tujuan, dan mulai petualanganmu.
+            Pulau kecil penuh ide besar. Masukkan data pemain, pilih penjelajah piksel, tentukan tujuan, dan mulai petualanganmu.
           </p>
           <div className="mt-7 hidden lg:block"><IslandArt /></div>
         </motion.div>
@@ -338,6 +340,13 @@ function RegistrationScreen() {
               </div>
             </div>
 
+            {invitedRoom && (
+              <div className="mb-4 rounded-2xl border border-lime bg-lime/25 px-4 py-3 text-xs text-teal-dark">
+                <p className="font-bold">Undangan Ruang: <span className="font-mono">{invitedRoom}</span></p>
+                <p className="mt-0.5 text-[11px] text-teal-dark/70">Isi nama & sekolah lalu pilih karakter — kamu akan langsung masuk ke pulau temanmu!</p>
+              </div>
+            )}
+
             {player && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal/15 bg-teal-mist/60 px-4 py-3">
                 <div className="min-w-0">
@@ -346,8 +355,19 @@ function RegistrationScreen() {
                     {player.player_name} · {player.school_name || 'Tanpa sekolah'}
                   </p>
                 </div>
-                <Button type="button" size="sm" onClick={() => navigate('/studio')}>
-                  Lanjut <ArrowRight size={14} />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    if (pendingInvite) {
+                      sessionStorage.removeItem('nexora_pending_invite');
+                      navigate(pendingInvite);
+                    } else {
+                      navigate('/studio');
+                    }
+                  }}
+                >
+                  {pendingInvite ? 'Masuk Ruang' : 'Lanjut'} <ArrowRight size={14} />
                 </Button>
               </div>
             )}
@@ -398,7 +418,7 @@ function RegistrationScreen() {
             </form>
 
             <div className="mt-6 flex items-center justify-center gap-2 border-t border-teal/10 pt-5 font-mono text-[8px] uppercase tracking-[.18em] text-teal-dark/35">
-              <Gamepad2 size={12} /> Berikutnya: pilih penjelajah clay-mu
+              <Gamepad2 size={12} /> Berikutnya: pilih penjelajah pikselmu
             </div>
           </Panel>
         </motion.div>

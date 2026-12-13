@@ -1099,9 +1099,17 @@ export default function GameWorld() {
       setRequestedRoomCode(cleaned);
       setRoomCodeInput('');
       setRoomModalOpen(false);
+      const url = new URL(window.location.href);
+      url.searchParams.set('region', regionId);
+      if (cleaned === 'public' || cleaned === 'PUBLIC') {
+        url.searchParams.delete('room');
+      } else {
+        url.searchParams.set('room', cleaned);
+      }
+      window.history.replaceState({}, '', `${url.pathname}${url.search}`);
       notify(cleaned === 'public' ? 'Pindah ke Ruang Publik…' : `Bergabung ke ruang ${cleaned}…`, 'info');
     },
-    [notify],
+    [notify, regionId],
   );
 
   const radarMarkers = useMemo<RadarMarker[]>(() => {
@@ -1889,28 +1897,54 @@ export default function GameWorld() {
 
       <Modal open={roomModalOpen} onClose={() => setRoomModalOpen(false)} title="Ruang Multiplayer & Mini-Event" maxWidth="max-w-xl">
         <div className="p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-teal-dark p-4 text-white">
-            <div>
-              <p className="font-mono text-[8px] uppercase tracking-[0.2em] text-lime">Ruang Aktif · Maks {MAX_ROOM_PLAYERS} Pemain</p>
-              <p className="font-display mt-1 text-2xl">{activeRoomCode}</p>
-              <p className="mt-0.5 text-[11px] text-white/65">
-                {humanCount} pemain manusia · {botRoster.length} bot penjelajah
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const inviteUrl = `${window.location.origin}/play?region=${encodeURIComponent(regionId)}&room=${encodeURIComponent(activeRoomCode)}`;
-                  navigator.clipboard?.writeText(inviteUrl);
-                  notify('Tautan undangan ruang disalin!', 'success');
-                }}
-                className="flex items-center gap-1.5 rounded-xl bg-lime px-3 py-2 text-xs font-bold text-teal-dark transition hover:brightness-105"
-              >
-                <Copy size={14} /> Salin Undangan
-              </button>
-            </div>
-          </div>
+          {(() => {
+            const inviteUrl = `${window.location.origin}/play?region=${encodeURIComponent(regionId)}&room=${encodeURIComponent(activeRoomCode)}`;
+            return (
+              <div className="rounded-2xl bg-teal-dark p-4 text-white space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-mono text-[8px] uppercase tracking-[0.2em] text-lime">Ruang Aktif · Maks {MAX_ROOM_PLAYERS} Pemain</p>
+                    <p className="font-display mt-1 text-2xl">{activeRoomCode}</p>
+                    <p className="mt-0.5 text-[11px] text-white/65">
+                      {humanCount} pemain manusia · {botRoster.length} bot penjelajah
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(activeRoomCode);
+                        notify(`Kode ruang ${activeRoomCode} disalin!`, 'success');
+                      }}
+                      className="flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/25"
+                    >
+                      <Copy size={13} /> Salin Kode
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(inviteUrl);
+                        notify('Tautan undangan ruang disalin!', 'success');
+                      }}
+                      className="flex items-center gap-1.5 rounded-xl bg-lime px-3 py-2 text-xs font-bold text-teal-dark transition hover:brightness-105"
+                    >
+                      <Copy size={14} /> Salin Link Undangan
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-xl bg-white/10 p-2.5">
+                  <div className="shrink-0 rounded-lg bg-white p-1.5">
+                    <QRCodeSVG value={inviteUrl} size={64} fgColor="#003641" bgColor="#FFFFFF" level="M" includeMargin={false} />
+                  </div>
+                  <div className="min-w-0 flex-1 text-[10px] leading-4 text-white/80">
+                    <p className="font-bold text-lime">Cara mengundang teman:</p>
+                    <p>1. Kirim <strong>Link Undangan</strong> (atau scan QR) ke temanmu, atau suruh mereka masukkan kode <code className="rounded bg-white/15 px-1 font-mono text-white">{activeRoomCode}</code>.</p>
+                    <p>2. Teman yang baru daftar pun otomatis masuk ke pulau & ruang ini!</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="rounded-2xl border border-teal/15 bg-[#F6FAFA] p-4">
             <p className="font-mono text-[9px] font-bold uppercase tracking-wider text-teal">Pindah / Gabung Kode Ruang</p>

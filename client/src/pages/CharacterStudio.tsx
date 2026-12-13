@@ -50,6 +50,7 @@ export default function CharacterStudio() {
   const navigate = useNavigate();
 
   const activeSprite = useMemo(() => resolveSpriteCharacter(config), [config]);
+  const pendingInvite = sessionStorage.getItem('nexora_pending_invite');
   const visibleSprites = useMemo(
     () => (filter === 'all' ? SPRITE_CHARACTERS : SPRITE_CHARACTERS.filter((s) => s.gender === filter)),
     [filter],
@@ -74,7 +75,14 @@ export default function CharacterStudio() {
     try {
       await saveCharacter(config);
       notify(`Karakter "${activeSprite.name}" tersimpan!`, 'success');
-      if (andContinue) navigate('/map');
+      if (andContinue) {
+        if (pendingInvite) {
+          sessionStorage.removeItem('nexora_pending_invite');
+          navigate(pendingInvite);
+        } else {
+          navigate('/map');
+        }
+      }
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Karakter tidak dapat disimpan.', 'error');
     } finally {
@@ -231,7 +239,7 @@ export default function CharacterStudio() {
             <div className="mt-auto flex flex-col gap-3 border-t border-teal/10 pt-5 sm:flex-row">
               <Button variant="secondary" onClick={() => save(false)} disabled={saving}><Save size={17} /> Simpan penampilan</Button>
               <Button className="flex-1" size="lg" onClick={() => save(true)} disabled={saving}>
-                {saving ? 'Menyimpan penjelajah…' : <>Simpan & Pilih Peta <ArrowRight size={18} /></>}
+                {saving ? 'Menyimpan penjelajah…' : <>{pendingInvite ? 'Simpan & Masuk Ruang Teman' : 'Simpan & Pilih Peta'} <ArrowRight size={18} /></>}
               </Button>
             </div>
           </Panel>
