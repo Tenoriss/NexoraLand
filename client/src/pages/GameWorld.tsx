@@ -164,6 +164,7 @@ export default function GameWorld() {
   const [roomEvent, setRoomEvent] = useState<RoomEventState | null>(null);
   const [eventSecondsLeft, setEventSecondsLeft] = useState(0);
   const [activeZonePad, setActiveZonePad] = useState<number | null>(null);
+  const [clickedZonePad, setClickedZonePad] = useState<number | null>(null);
   const [radarSnap, setRadarSnap] = useState<{ x: number; z: number; yaw: number }>({
     x: spawn[0],
     z: spawn[1],
@@ -179,6 +180,8 @@ export default function GameWorld() {
   roomEventRef.current = roomEvent;
   const activeZonePadRef = useRef<number | null>(null);
   activeZonePadRef.current = activeZonePad;
+  const clickedZonePadRef = useRef<number | null>(null);
+  clickedZonePadRef.current = clickedZonePad;
   const zoneQuizQuestionsRef = useRef(pickZoneQuizQuestions(1, 3));
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
   const [activeStation, setActiveStation] = useState<'input' | 'process' | 'output' | null>(null);
@@ -974,7 +977,7 @@ export default function GameWorld() {
       setEventSecondsLeft(Math.max(0, Math.ceil((evt.endsAt - now) / 1000)));
 
       if (evt.kind === 'zone-quiz' && evt.question && now >= evt.endsAt) {
-        const currentPad = activeZonePadRef.current;
+        const currentPad = activeZonePadRef.current ?? clickedZonePadRef.current;
         const wonRound = currentPad === evt.question.answer;
         if (wonRound) {
           sound.playSuccess();
@@ -1001,6 +1004,7 @@ export default function GameWorld() {
         }
 
         const nextRound = (evt.round || 1) + 1;
+        setClickedZonePad(null);
         if (nextRound <= (evt.totalRounds || 3)) {
           const nextQ = zoneQuizQuestionsRef.current[nextRound - 1] || pickZoneQuizQuestions(now, 1)[0];
           const updated: RoomEventState = {
@@ -1020,6 +1024,7 @@ export default function GameWorld() {
       if (now >= evt.endsAt) {
         setRoomEvent(null);
         setActiveZonePad(null);
+        setClickedZonePad(null);
         if (isDeterministicHost && socketRef.current?.connected) {
           socketRef.current.emit('room:event', { event: null });
         }
@@ -1215,7 +1220,10 @@ export default function GameWorld() {
             event={roomEvent}
             playerPosRef={playerPosRef}
             onCollectOrb={handleCollectOrb}
-            onZonePadChange={setActiveZonePad}
+            onZonePadChange={(pad) => {
+              setActiveZonePad(pad);
+              if (pad !== null) setClickedZonePad(null);
+            }}
           />
         </GameScene>
       </GameErrorBoundary>
@@ -1307,29 +1315,44 @@ export default function GameWorld() {
                   {eventSecondsLeft}d
                 </span>
               </div>
-              {roomEvent.kind === 'zone-quiz' && roomEvent.question && (
-                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-                  {roomEvent.question.options.map((opt, idx) => {
-                    const letter = ['A', 'B', 'C', 'D'][idx];
-                    const onPad = activeZonePad === idx;
-                    return (
-                      <div
-                        key={letter}
-                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                          onPad
-                            ? 'border-lime bg-lime text-teal-dark shadow-sm'
-                            : 'border-white/15 bg-white/10 text-white/90'
-                        }`}
-                      >
-                        <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md font-mono text-[10px] font-bold ${onPad ? 'bg-teal-dark text-lime' : 'bg-white/20 text-white'}`}>
-                          {letter}
-                        </span>
-                        <span className="truncate">{opt}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              {roomEvent.kind === 'zone-quiz' && roomEvent.question && (() => {
+                const effectivePad = activeZonePad ?? clickedZonePad;
+                return (
+                  <>
+                    <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                      {roomEvent.question.options.map((opt, idx) => {
+                        const letter = ['A', 'B', 'C', 'D'][idx];
+                        const selected = effectivePad === idx;
+                        return (
+                          <button
+                            key={letter}
+                            type="button"
+                            onClick={() => {
+                              setClickedZonePad(idx);
+                              sound.playChat();
+                            }}
+                            className={`flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-semibold transition ${
+                              selected
+                                ? 'border-lime bg-lime text-teal-dark shadow-sm'
+                                : 'border-white/15 bg-white/10 text-white/90 hover:border-lime/60 hover:bg-white/20'
+                            }`}
+                          >
+                            <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md font-mono text-[10px] font-bold ${selected ? 'bg-teal-dark text-lime' : 'bg-white/20 text-white'}`}>
+                              {letter}
+                            </span>
+                            <span className="truncate">{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-2 font-mono text-[9px] text-white/75">
+                      {effectivePad !== null
+                        ? `Dipilih: ${['A', 'B', 'C', 'D'][effectivePad]} (${activeZonePad !== null ? 'berdiri di lingkaran' : 'klik kartu'}) · dinilai saat timer habis`
+                        : 'Klik jawaban di atas atau berdirilah di lingkaran A/B/C/D di tanah!'}
+                    </p>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
