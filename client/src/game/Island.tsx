@@ -3,28 +3,40 @@ import { useFrame } from '@react-three/fiber';
 import { RigidBody, CuboidCollider, CylinderCollider } from '@react-three/rapier';
 import * as THREE from 'three';
 import { getRegionContent } from './regions';
+import { IslandDetails } from './IslandDetails';
 
 let cachedTerrainGrain: THREE.CanvasTexture | null = null;
 function getTerrainGrainTexture() {
   if (cachedTerrainGrain) return cachedTerrainGrain;
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = 128;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#F5F5F5';
-    ctx.fillRect(0, 0, 64, 64);
-    for (let i = 0; i < 180; i += 1) {
-      const x = (i * 29) % 64;
-      const y = (i * 47) % 64;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.05)';
-      ctx.fillRect(x, y, i % 3 === 0 ? 3 : 2, 2);
+    ctx.fillStyle = '#F2F4F0';
+    ctx.fillRect(0, 0, 128, 128);
+    // Subtle mottled earth/moss patches + crisp pixel grass & pebble flecks
+    for (let i = 0; i < 64; i += 1) {
+      const px = (i * 37) % 128;
+      const py = (i * 61) % 128;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.05)';
+      ctx.fillRect(px, py, 10 + (i % 6), 8 + (i % 5));
+    }
+    for (let i = 0; i < 240; i += 1) {
+      const x = (i * 29 + 7) % 126;
+      const y = (i * 47 + 13) % 126;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.08)';
+      ctx.fillRect(x, y, 2, 3);
+      if (i % 4 === 0) ctx.fillRect(x + 2, y + 1, 2, 2);
     }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(9, 9);
+  texture.repeat.set(11, 11);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
   texture.colorSpace = THREE.SRGBColorSpace;
   cachedTerrainGrain = texture;
   return texture;
@@ -1396,6 +1408,8 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
       {layout.paths.map((segment, index) => (
         <PathBetween key={index} from={segment.from} to={segment.to} width={segment.width} color={style.pathColor} />
       ))}
+
+      <IslandDetails regionId={regionId} layout={layout} />
 
       <InfoCenter regionId={regionId} layout={layout} wall={style.buildingWall} roof={style.buildingRoof} />
       <IpoStation position={interactables.input.position} kind="input" pedestal={style.pedestalColor} />
