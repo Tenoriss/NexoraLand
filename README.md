@@ -195,10 +195,25 @@ Only do this on a trusted exhibition/local network. If your venue Wi-Fi uses cli
 | Shift | Run |
 | E | Interact with nearby mission / discovery object |
 | B or click character | Open/close Emote & Dance picker |
+| T | Open/close Quick Chat |
 | I | Open/close Explorer Satchel |
 | M | Open/close Mission Journal |
 | Q | Open/close phone pairing |
 | Escape | Close open interface |
+
+### Multiplayer Rooms, Mini-Events, Mini-Radar & Audio
+
+- **5–7 player rooms:** Players automatically join a public island room (`PUBLIC-1..50` with overflow) or can create/share a private room code and invite link (`?region=...&room=...`).
+- **Lightweight explorer bots:** Up to 3 autonomous low-poly bots populate rooms with fewer than 3 human players so solo visitors still have company and live competition.
+- **Rotating Mini-Events:**
+  - **Data Orb Rush (35s):** Collect spinning cyan (`+50`) and gold (`+120`) orbs across walkable island zones.
+  - **Cepat Tepat Zona A/B/C/D (3 rounds):** Stand inside the correct glowing A/B/C/D answer pad before each round timer expires (`+150` points).
+- **Mini-Radar & Procedural SFX:** Live `112×112` SVG radar tracking mission stations, teammates/bots, and event orbs, paired with zero-asset Web Audio API sound effects and a mute toggle.
+
+### Cloud Deployment (Vercel + Supabase)
+
+- **Database:** Supabase Postgres schema (`players`, `game_sessions`, `admins`, `admin_sessions`, `missions`, `player_missions`, `inventory_items`, `player_inventory`, `activity_logs`) served by `api/index.js` on Vercel serverless functions (`vercel.json`).
+- **Realtime:** `client/src/lib/realtime.ts` automatically uses Socket.IO in local Node/LAN exhibition mode and switches to Supabase Realtime (Broadcast + Presence) on Vercel deployments when `VITE_SUPABASE_URL` & `VITE_SUPABASE_ANON_KEY` are configured.
 
 ### Smartphone (landscape)
 
@@ -312,17 +327,19 @@ A physical smartphone/browser rendering test could not be performed inside the s
 ```text
 client/
   src/
-    components/       Shared UI, mission dialog, inventory
+    components/       Shared UI, mission dialog, inventory, MiniRadar
     context/          Player/session state
-    game/             3D character, island, physics/controller scene
+    game/             3D character, island, remote players, events, physics/controller scene
     pages/            Landing, Studio, Map, Game, Controller, Admin
-    lib/              Typed API client
+    lib/              Typed API client, Supabase & Realtime bridge, Web Audio sound manager
+api/
+  index.js            Vercel serverless Express API backed by Supabase Postgres
 server/
   database/           SQLite schema, initialization, seeds
   middleware/         Persistent SQLite admin token authentication
   routes/             REST API
-  socket/             Session rooms, realtime input & UI action relay
-  tests/              Integration tests (exhibition flow + USB controller)
+  socket/             Session rooms, multiplayer rooms, realtime input & UI action relay
+  tests/              Integration tests (exhibition flow + multiplayer + USB controller)
   utils/              LAN address detection & USB/ADB helpers
 shared design tokens  Tailwind config and global styles
 ```

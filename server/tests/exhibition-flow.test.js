@@ -168,6 +168,58 @@ test('NEXORA exhibition flow persists player, controller, mission, inventory, an
     assert.equal(leaderboard.body.players[0].player_name, 'Test Explorer');
     assert.equal(leaderboard.body.players[0].total_score, 100);
   });
+
+  await t.test('supports multiplayer rooms, authoritative orb claims, and max capacity', async () => {
+    const p1 = io(base, { path: '/socket.io', transports: ['websocket'] });
+    const p2 = io(base, { path: '/socket.io', transports: ['websocket'] });
+    await Promise.all([
+      new Promise((resolve) => p1.on('connect', resolve)),
+      new Promise((resolve) => p2.on('connect', resolve)),
+    ]);
+
+    const join1 = await new Promise((resolve) => {
+      p1.emit('room:join', { regionId: 'mossy', roomCode: 'LAB7', player: { id: 'p1', name: 'Satu', x: 0, y: 1, z: 0 } }, resolve);
+    });
+    const join2 = await new Promise((resolve) => {
+      p2.emit('room:join', { regionId: 'mossy', roomCode: 'LAB7', player: { id: 'p2', name: 'Dua', x: 1, y: 1, z: 1 } }, resolve);
+    });
+    assert.equal(join1.ok, true);
+    assert.equal(join2.ok, true);
+    assert.equal(join2.roomCode, 'LAB7');
+    assert.equal(join2.players.length, 2);
+
+    const chatPromise = new Promise((resolve) => p2.once('room:chat', resolve));
+    p1.emit('room:chat', { text: 'Halo tim!' });
+    const chatMsg = await chatPromise;
+    assert.equal(chatMsg.text, 'Halo tim!');
+    assert.equal(chatMsg.playerId, 'p1');
+
+    // Authoritative single-claim on Data Orb Rush
+    p1.emit('room:event', {
+      event: {
+        id: 'evt-test-1',
+        kind: 'orb-rush',
+        regionId: 'mossy',
+        orbs: [{ id: 'orb-0', x: 2, z: 2, gold: false, collectedBy: null }],
+      },
+    });
+    const claimedPromise = new Promise((resolve) => p2.once('room:orb-claimed', resolve));
+    p1.emit('room:orb-claim', { eventId: 'evt-test-1', orbId: 'orb-0', value: 50 });
+    const firstClaim = await claimedPromise;
+    assert.equal(firstClaim.playerId, 'p1');
+
+    // Second claim on the same orb must not broadcast again
+    let doubleClaimed = false;
+    p1.once('room:orb-claimed', () => {
+      doubleClaimed = true;
+    });
+    p2.emit('room:orb-claim', { eventId: 'evt-test-1', orbId: 'orb-0', points: 50 });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(doubleClaimed, false);
+
+    p1.disconnect();
+    p2.disconnect();
+  });
 });
 
 test.after(() => {

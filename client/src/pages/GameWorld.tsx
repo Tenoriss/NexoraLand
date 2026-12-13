@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { io, Socket } from 'socket.io-client';
 import { QRCodeSVG } from 'qrcode.react';
+import * as THREE from 'three';
 import {
   ArrowLeft,
   Award,
@@ -18,28 +18,46 @@ import {
   Keyboard,
   Loader2,
   Map,
+  MessageCircle,
   Music,
   QrCode,
   Radio,
   RefreshCw,
+  Send,
   Smartphone,
   Smile,
   Sparkles,
   Terminal,
   Trophy,
   Usb,
+  Users,
   Volume2,
+  VolumeX,
   Wifi,
   WifiOff,
   X,
+  Zap,
 } from 'lucide-react';
 import { Badge, Button, Logo, Modal, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
 import { useGame } from '../context/GameContext';
 import { api, Mission, UsbControllerResult, UsbDevice } from '../lib/api';
+import { createRealtimeClient, RealtimeTransport } from '../lib/realtime';
+import { sound } from '../lib/sound';
 import { CameraControl, CameraMode, ControllerInput, emptyInput, GameScene, getDefaultCameraYaw } from '../game/GameScene';
 import { EmoteId } from '../game/CharacterModel';
 import { getRegionInteractables } from '../game/Island';
+import { RemotePlayers } from '../game/RemotePlayers';
+import { RoomEvents3D } from '../game/RoomEvents3D';
+import { BOT_PROFILES, generateOrbs, getZoneQuizPads, pickZoneQuizQuestions } from '../game/eventData';
+import {
+  MAX_ROOM_PLAYERS,
+  QUICK_CHAT_OPTIONS,
+  RemotePlayerState,
+  RoomEventKind,
+  RoomEventState,
+} from '../game/multiplayerTypes';
+import { MiniRadar, RadarMarker } from '../components/MiniRadar';
 import { MissionDialog } from '../components/MissionDialog';
 import { InventoryModal } from '../components/InventoryModal';
 import { GameErrorBoundary } from '../components/GameErrorBoundary';
@@ -112,7 +130,7 @@ export default function GameWorld() {
   const inputEnabled = useRef(true);
   const dragging = useRef(false);
   const lastPointer = useRef({ x: 0, y: 0 });
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<RealtimeTransport | null>(null);
   const remoteUiHandlerRef = useRef<(action: 'ok' | 'cancel' | 'exit') => void>(() => {});
   const sessionRetry = useRef(false);
   const nearestRef = useRef<string | null>(null);
@@ -131,6 +149,37 @@ export default function GameWorld() {
   const [discoveryOpen, setDiscoveryOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [roomModalOpen, setRoomModalOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatDraft, setChatDraft] = useState('');
+  const [localChatBubble, setLocalChatBubble] = useState('');
+  const [muted, setMuted] = useState(() => sound.isMuted());
+  const [roomCodeInput, setRoomCodeInput] = useState('');
+  const [requestedRoomCode, setRequestedRoomCode] = useState(
+    () => new URLSearchParams(location.search).get('room') || 'public',
+  );
+  const [activeRoomCode, setActiveRoomCode] = useState('PUBLIC-1');
+  const [humanRoster, setHumanRoster] = useState<RemotePlayerState[]>([]);
+  const [botRoster, setBotRoster] = useState<RemotePlayerState[]>([]);
+  const [roomEvent, setRoomEvent] = useState<RoomEventState | null>(null);
+  const [eventSecondsLeft, setEventSecondsLeft] = useState(0);
+  const [activeZonePad, setActiveZonePad] = useState<number | null>(null);
+  const [radarSnap, setRadarSnap] = useState<{ x: number; z: number; yaw: number }>({
+    x: spawn[0],
+    z: spawn[1],
+    yaw: getDefaultCameraYaw(spawn),
+  });
+  const playerPosRef = useRef(new THREE.Vector3(spawn[0], 0.85, spawn[1]));
+  const playerMotionRef = useRef({ rotY: 0, moving: false, running: false });
+  const remoteStateRef = useRef<Record<string, RemotePlayerState>>({});
+  const botRuntimeRef = useRef<Record<string, { targetX: number; targetZ: number; pauseUntil: number; padPick?: number }>>({});
+  const lastRoomEmitRef = useRef(0);
+  const lastRadarTickRef = useRef(0);
+  const roomEventRef = useRef<RoomEventState | null>(null);
+  roomEventRef.current = roomEvent;
+  const activeZonePadRef = useRef<number | null>(null);
+  activeZonePadRef.current = activeZonePad;
+  const zoneQuizQuestionsRef = useRef(pickZoneQuizQuestions(1, 3));
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
   const [activeStation, setActiveStation] = useState<'input' | 'process' | 'output' | null>(null);
   const [atMissionLocation, setAtMissionLocation] = useState(false);
@@ -158,7 +207,7 @@ export default function GameWorld() {
     }
   });
 
-  const modalOpen = pairingOpen || inventoryOpen || journalOpen || discoveryOpen || Boolean(activeMission);
+  const modalOpen = pairingOpen || inventoryOpen || journalOpen || discoveryOpen || roomModalOpen || Boolean(activeMission);
   inputEnabled.current = !modalOpen;
 
   const loadMissions = useCallback(async () => {
@@ -316,12 +365,7 @@ export default function GameWorld() {
 
   useEffect(() => {
     if (!session || !player) return;
-    const socket = io(window.location.origin, {
-      path: '/socket.io',
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionDelay: 700,
-    });
+    const socket = createRealtimeClient();
     socketRef.current = socket;
 
     const join = () => {
@@ -342,6 +386,41 @@ export default function GameWorld() {
           sessionRetry.current = false;
           setSocketConnected(true);
           setControllerConnected(Boolean(response.controllerConnected));
+        },
+      );
+
+      socket.emit(
+        'room:join',
+        {
+          regionId,
+          roomCode: requestedRoomCode,
+          player: {
+            id: player.id,
+            name: player.player_name,
+            school: player.school_name || null,
+            config: player.character_config,
+            x: playerPosRef.current.x,
+            y: playerPosRef.current.y,
+            z: playerPosRef.current.z,
+            rotY: playerMotionRef.current.rotY,
+          },
+        },
+        (roomRes: any) => {
+          if (!roomRes?.ok) {
+            if (roomRes?.error) notify(roomRes.error, 'info');
+            return;
+          }
+          setActiveRoomCode(roomRes.roomCode);
+          const nextMap: Record<string, RemotePlayerState> = {};
+          for (const [key, val] of Object.entries(remoteStateRef.current)) {
+            if (val.isBot) nextMap[key] = val;
+          }
+          for (const member of roomRes.players || []) {
+            if (member.id !== player.id) nextMap[member.id] = member;
+          }
+          remoteStateRef.current = nextMap;
+          setHumanRoster((roomRes.players || []).filter((p: RemotePlayerState) => p.id !== player.id));
+          if (roomRes.event) setRoomEvent(roomRes.event);
         },
       );
     };
@@ -369,12 +448,98 @@ export default function GameWorld() {
     });
     socket.on('session:error', ({ message }) => notify(message, 'error'));
 
+    socket.on('room:players', (rosterPlayers: RemotePlayerState[]) => {
+      if (!Array.isArray(rosterPlayers)) return;
+      const aliveIds = new Set(rosterPlayers.map((p) => p.id));
+      for (const key of Object.keys(remoteStateRef.current)) {
+        if (!remoteStateRef.current[key].isBot && !aliveIds.has(key)) {
+          delete remoteStateRef.current[key];
+        }
+      }
+      for (const member of rosterPlayers) {
+        if (member.id === player.id) continue;
+        const existing = remoteStateRef.current[member.id];
+        remoteStateRef.current[member.id] = {
+          ...member,
+          chat: existing?.chat,
+          chatUntil: existing?.chatUntil,
+          eventScore: existing?.eventScore ?? member.eventScore ?? 0,
+        };
+      }
+      setHumanRoster(rosterPlayers.filter((p) => p.id !== player.id));
+    });
+
+    socket.on('room:player-state', (state: RemotePlayerState) => {
+      if (!state?.id || state.id === player.id) return;
+      const prev = remoteStateRef.current[state.id];
+      if (!prev) return;
+      remoteStateRef.current[state.id] = {
+        ...prev,
+        ...state,
+      };
+    });
+
+    socket.on('room:chat', (msg: { playerId: string; name: string; text: string; sentAt: number }) => {
+      if (!msg?.playerId) return;
+      if (msg.playerId === player.id) {
+        setLocalChatBubble(msg.text);
+        return;
+      }
+      const target = remoteStateRef.current[msg.playerId];
+      if (target) {
+        remoteStateRef.current[msg.playerId] = {
+          ...target,
+          chat: msg.text,
+          chatUntil: (msg.sentAt || Date.now()) + 4000,
+        };
+      }
+      sound.playChat();
+    });
+
+    socket.on('room:event', (eventPayload: RoomEventState | null) => {
+      setRoomEvent(eventPayload);
+      if (eventPayload && eventPayload.phase === 'active') {
+        sound.playEventStart();
+        notify(
+          eventPayload.kind === 'orb-rush'
+            ? 'Event Dimulai: Data Orb Rush! Kumpulkan orb bercahaya!'
+            : 'Event Dimulai: Cepat Tepat Zona A/B/C/D!',
+          'info',
+        );
+      }
+    });
+
+    socket.on('room:orb-claimed', ({ orbId, playerId: claimerId, value }: { orbId: string; playerId: string; value: number }) => {
+      const pts = Number(value) || 50;
+      setRoomEvent((prev) => {
+        if (!prev || prev.kind !== 'orb-rush') return prev;
+        return {
+          ...prev,
+          orbs: (prev.orbs || []).map((orb) => (orb.id === orbId ? { ...orb, collectedBy: claimerId } : orb)),
+        };
+      });
+      if (claimerId === player.id) {
+        sound.playOrb(pts >= 100);
+        setPlayer((cur) => (cur ? { ...cur, total_score: cur.total_score + pts } : cur));
+      } else if (remoteStateRef.current[claimerId]) {
+        remoteStateRef.current[claimerId].eventScore = (remoteStateRef.current[claimerId].eventScore || 0) + pts;
+      }
+    });
+
+    socket.on('room:zone-scored', ({ playerId: scorerId, points }: { playerId: string; points: number }) => {
+      if (scorerId === player.id) {
+        setPlayer((cur) => (cur ? { ...cur, total_score: cur.total_score + points } : cur));
+      } else if (remoteStateRef.current[scorerId]) {
+        remoteStateRef.current[scorerId].eventScore = (remoteStateRef.current[scorerId].eventScore || 0) + points;
+      }
+    });
+
     return () => {
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [session?.id, player?.id]);
+  }, [session?.id, player?.id, regionId, requestedRoomCode]);
 
   const openMission = useCallback(
     async (
@@ -472,6 +637,8 @@ export default function GameWorld() {
     setInventoryOpen(false);
     setJournalOpen(false);
     setPairingOpen(false);
+    setRoomModalOpen(false);
+    setChatOpen(false);
     setEmoteMenuOpen(false);
   }, []);
 
@@ -552,11 +719,14 @@ export default function GameWorld() {
       if (event.code === 'KeyQ') setPairingOpen((value) => !value);
       if (event.code === 'KeyB' && !event.repeat) setEmoteMenuOpen((value) => !value);
       if (event.code === 'KeyV' && !event.repeat) toggleCameraMode();
+      if (event.code === 'KeyT' && !event.repeat) setChatOpen((value) => !value);
       if (event.code === 'Escape') {
         setActiveMission(null);
         setInventoryOpen(false);
         setJournalOpen(false);
         setPairingOpen(false);
+        setRoomModalOpen(false);
+        setChatOpen(false);
         setEmoteMenuOpen(false);
       }
     };
@@ -569,7 +739,411 @@ export default function GameWorld() {
     setNearest((prev) => (prev === id ? prev : id));
   }, []);
 
-  const noopPosition = useCallback(() => {}, []);
+  const handlePlayerPosition = useCallback(
+    (pos: THREE.Vector3, rotY: number, moving: boolean, running: boolean) => {
+      playerPosRef.current.copy(pos);
+      playerMotionRef.current = { rotY, moving, running };
+      const now = performance.now();
+      if (now - lastRadarTickRef.current >= 160) {
+        lastRadarTickRef.current = now;
+        setRadarSnap({ x: pos.x, z: pos.z, yaw: cameraRef.current.yaw });
+      }
+      if (socketRef.current?.connected && now - lastRoomEmitRef.current >= 85) {
+        lastRoomEmitRef.current = now;
+        socketRef.current.emit('room:state', {
+          x: Number(pos.x.toFixed(2)),
+          y: Number(pos.y.toFixed(2)),
+          z: Number(pos.z.toFixed(2)),
+          rotY: Number(rotY.toFixed(2)),
+          moving,
+          running,
+          emote: emoteRef.current.name,
+        });
+      }
+    },
+    [],
+  );
+
+  // Clear local quick chat bubble after 4 seconds
+  useEffect(() => {
+    if (!localChatBubble) return;
+    const timer = window.setTimeout(() => setLocalChatBubble(''), 4000);
+    return () => window.clearTimeout(timer);
+  }, [localChatBubble]);
+
+  // Spawn & steer up to 3 lightweight bots when human players < 3
+  const humanCount = 1 + humanRoster.length;
+  useEffect(() => {
+    const neededBots = Math.max(0, Math.min(3 - humanCount, MAX_ROOM_PLAYERS - humanCount));
+    const desiredIds = new Set(BOT_PROFILES.slice(0, neededBots).map((b) => b.id));
+
+    for (const key of Object.keys(remoteStateRef.current)) {
+      if (remoteStateRef.current[key].isBot && !desiredIds.has(key)) {
+        delete remoteStateRef.current[key];
+      }
+    }
+
+    const nextBots: RemotePlayerState[] = [];
+    for (let i = 0; i < neededBots; i++) {
+      const profile = BOT_PROFILES[i];
+      const existing = remoteStateRef.current[profile.id];
+      const angle = (i / Math.max(1, neededBots)) * Math.PI * 2 + 0.8;
+      const startX = Math.cos(angle) * 10.5;
+      const startZ = Math.sin(angle) * 10.5;
+      const botState: RemotePlayerState = existing || {
+        id: profile.id,
+        name: profile.name,
+        school: profile.school,
+        config: profile.config,
+        x: startX,
+        y: 0.85,
+        z: startZ,
+        rotY: angle + Math.PI,
+        moving: false,
+        running: false,
+        emote: null,
+        eventScore: 0,
+        isBot: true,
+      };
+      remoteStateRef.current[profile.id] = botState;
+      nextBots.push(botState);
+      if (!botRuntimeRef.current[profile.id]) {
+        botRuntimeRef.current[profile.id] = {
+          targetX: startX,
+          targetZ: startZ,
+          pauseUntil: 0,
+          padPick: i % 4,
+        };
+      }
+    }
+    setBotRoster(nextBots);
+
+    if (neededBots === 0) return;
+
+    const quizPads = getZoneQuizPads(regionId);
+    const botGreetings = ['Halo semua!', 'Pulau ini keren!', 'Ayo eksplor bareng!'];
+    const interval = window.setInterval(() => {
+      const now = Date.now();
+      const evt = roomEventRef.current;
+
+      for (let i = 0; i < neededBots; i++) {
+        const profile = BOT_PROFILES[i];
+        const bot = remoteStateRef.current[profile.id];
+        const mem = botRuntimeRef.current[profile.id];
+        if (!bot || !mem) continue;
+
+        if (evt?.kind === 'orb-rush') {
+          const openOrbs = (evt.orbs || []).filter((o) => !o.collectedBy);
+          if (openOrbs.length > 0) {
+            let best = openOrbs[0];
+            let bestDist = Infinity;
+            for (const orb of openOrbs) {
+              const d = Math.hypot(orb.x - bot.x, orb.z - bot.z);
+              if (d < bestDist) {
+                bestDist = d;
+                best = orb;
+              }
+            }
+            mem.targetX = best.x;
+            mem.targetZ = best.z;
+            if (bestDist < 1.15) {
+              best.collectedBy = bot.id;
+              bot.eventScore = (bot.eventScore || 0) + (best.gold ? 120 : 50);
+              setRoomEvent((prev) =>
+                prev && prev.kind === 'orb-rush'
+                  ? { ...prev, orbs: (prev.orbs || []).map((o) => (o.id === best.id ? { ...o, collectedBy: bot.id } : o)) }
+                  : prev,
+              );
+            }
+          }
+        } else if (evt?.kind === 'zone-quiz') {
+          const pad = quizPads[(mem.padPick ?? i) % quizPads.length];
+          mem.targetX = pad.pos[0] + (i - 1) * 0.45;
+          mem.targetZ = pad.pos[1] + (i % 2 === 0 ? 0.35 : -0.35);
+        } else if (now > mem.pauseUntil) {
+          const distToTarget = Math.hypot(mem.targetX - bot.x, mem.targetZ - bot.z);
+          if (distToTarget < 1.2) {
+            const nextAngle = Math.random() * Math.PI * 2;
+            const nextRadius = 5.5 + Math.random() * 10.2;
+            mem.targetX = Math.cos(nextAngle) * nextRadius;
+            mem.targetZ = Math.sin(nextAngle) * nextRadius;
+            mem.pauseUntil = now + 1100 + Math.random() * 1900;
+            if (Math.random() < 0.14) {
+              bot.chat = botGreetings[Math.floor(Math.random() * botGreetings.length)];
+              bot.chatUntil = now + 3500;
+            }
+          }
+        }
+
+        const dx = mem.targetX - bot.x;
+        const dz = mem.targetZ - bot.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist > 0.35 && (evt || now > mem.pauseUntil)) {
+          const speed = evt?.kind === 'orb-rush' ? 0.56 : 0.38;
+          const step = Math.min(dist, speed);
+          let nextX = bot.x + (dx / dist) * step;
+          let nextZ = bot.z + (dz / dist) * step;
+          const centerDist = Math.hypot(nextX, nextZ);
+          if (centerDist < 2.6 && centerDist > 0.01) {
+            nextX = (nextX / centerDist) * 2.75;
+            nextZ = (nextZ / centerDist) * 2.75;
+          }
+          bot.x = nextX;
+          bot.z = nextZ;
+          bot.rotY = Math.atan2(dx, dz);
+          bot.moving = true;
+          bot.running = evt?.kind === 'orb-rush';
+          bot.emote = null;
+        } else {
+          bot.moving = false;
+          bot.running = false;
+          if (evt?.kind === 'zone-quiz') {
+            bot.emote = 'cheer';
+          }
+        }
+      }
+      setBotRoster(BOT_PROFILES.slice(0, neededBots).map((p) => ({ ...remoteStateRef.current[p.id] })).filter(Boolean));
+    }, 140);
+
+    return () => window.clearInterval(interval);
+  }, [humanCount, regionId]);
+
+  const launchRoomEvent = useCallback(
+    (kind: RoomEventKind) => {
+      const now = Date.now();
+      const seed = Math.floor(now / 1000) + regionId.length * 17;
+      const questions = pickZoneQuizQuestions(seed, 3);
+      zoneQuizQuestionsRef.current = questions;
+      const payload: RoomEventState =
+        kind === 'orb-rush'
+          ? {
+              id: `evt-${now}`,
+              kind: 'orb-rush',
+              phase: 'active',
+              startedAt: now,
+              endsAt: now + 35000,
+              orbs: generateOrbs(regionId, seed),
+              round: 1,
+              totalRounds: 1,
+              scores: {},
+            }
+          : {
+              id: `evt-${now}`,
+              kind: 'zone-quiz',
+              phase: 'active',
+              startedAt: now,
+              endsAt: now + 12000,
+              round: 1,
+              totalRounds: 3,
+              question: questions[0],
+              scores: {},
+            };
+
+      setRoomEvent(payload);
+      sound.playEventStart();
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('room:event', { event: payload });
+      }
+      notify(
+        kind === 'orb-rush'
+          ? 'Event Dimulai: Data Orb Rush (35 detik)!'
+          : 'Event Dimulai: Cepat Tepat Zona A/B/C/D!',
+        'info',
+      );
+    },
+    [notify, regionId],
+  );
+
+  // Rotating mini-event timer & zone-quiz round evaluation
+  useEffect(() => {
+    const isDeterministicHost =
+      humanRoster.length === 0 ||
+      humanRoster.every((other) => (player?.id || '').localeCompare(other.id) <= 0);
+
+    const timer = window.setInterval(() => {
+      const evt = roomEventRef.current;
+      const now = Date.now();
+
+      if (!evt) {
+        setEventSecondsLeft(0);
+        return;
+      }
+
+      setEventSecondsLeft(Math.max(0, Math.ceil((evt.endsAt - now) / 1000)));
+
+      if (evt.kind === 'zone-quiz' && evt.question && now >= evt.endsAt) {
+        const currentPad = activeZonePadRef.current;
+        const wonRound = currentPad === evt.question.answer;
+        if (wonRound) {
+          sound.playSuccess();
+          notify('Benar! +150 poin Cepat Tepat Zona!', 'success');
+          if (socketRef.current?.connected) {
+            socketRef.current.emit('room:zone-score', { eventId: evt.id, points: 150 });
+          } else {
+            setPlayer((cur) => (cur ? { ...cur, total_score: cur.total_score + 150 } : cur));
+          }
+        } else if (currentPad !== null) {
+          sound.playFail();
+          notify(`Zona ${['A', 'B', 'C', 'D'][evt.question.answer]} yang benar!`, 'info');
+        }
+
+        for (const key of Object.keys(remoteStateRef.current)) {
+          const bot = remoteStateRef.current[key];
+          const mem = botRuntimeRef.current[key];
+          if (bot?.isBot && mem) {
+            if ((mem.padPick ?? 0) === evt.question.answer) {
+              bot.eventScore = (bot.eventScore || 0) + 150;
+            }
+            mem.padPick = Math.floor(Math.random() * 4);
+          }
+        }
+
+        const nextRound = (evt.round || 1) + 1;
+        if (nextRound <= (evt.totalRounds || 3)) {
+          const nextQ = zoneQuizQuestionsRef.current[nextRound - 1] || pickZoneQuizQuestions(now, 1)[0];
+          const updated: RoomEventState = {
+            ...evt,
+            round: nextRound,
+            question: nextQ,
+            endsAt: now + 12000,
+          };
+          setRoomEvent(updated);
+          if (isDeterministicHost && socketRef.current?.connected) {
+            socketRef.current.emit('room:event', { event: updated });
+          }
+          return;
+        }
+      }
+
+      if (now >= evt.endsAt) {
+        setRoomEvent(null);
+        setActiveZonePad(null);
+        if (isDeterministicHost && socketRef.current?.connected) {
+          socketRef.current.emit('room:event', { event: null });
+        }
+        notify('Event selesai! Cek klasemen di menu Ruang.', 'success');
+      }
+    }, 500);
+
+    return () => window.clearInterval(timer);
+  }, [humanRoster, notify, player?.id, setPlayer]);
+
+  // Auto-launch rotating event when idle for 20s on the island
+  useEffect(() => {
+    if (roomEvent) return;
+    const isDeterministicHost =
+      humanRoster.length === 0 ||
+      humanRoster.every((other) => (player?.id || '').localeCompare(other.id) <= 0);
+    if (!isDeterministicHost) return;
+
+    const autoTimer = window.setTimeout(() => {
+      const nextKind: RoomEventKind = Math.floor(Date.now() / 1000) % 2 === 0 ? 'orb-rush' : 'zone-quiz';
+      launchRoomEvent(nextKind);
+    }, 20000);
+    return () => window.clearTimeout(autoTimer);
+  }, [roomEvent, humanRoster, launchRoomEvent, player?.id]);
+
+  const handleCollectOrb = useCallback(
+    (orbId: string, _value: number, gold: boolean) => {
+      const evt = roomEventRef.current;
+      if (!evt || evt.kind !== 'orb-rush') return;
+      const orb = (evt.orbs || []).find((o) => o.id === orbId && !o.collectedBy);
+      if (!orb) return;
+      const points = gold ? 120 : 50;
+      setRoomEvent((prev) =>
+        prev && prev.kind === 'orb-rush'
+          ? { ...prev, orbs: (prev.orbs || []).map((o) => (o.id === orbId ? { ...o, collectedBy: player?.id || 'local' } : o)) }
+          : prev,
+      );
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('room:orb-claim', { eventId: evt.id, orbId, value: points });
+      } else {
+        sound.playOrb(gold);
+        setPlayer((cur) => (cur ? { ...cur, total_score: cur.total_score + points } : cur));
+      }
+    },
+    [player?.id, setPlayer],
+  );
+
+  const sendChatMessage = useCallback(
+    (rawText: string) => {
+      const clean = rawText.trim().slice(0, 80);
+      if (!clean) return;
+      setLocalChatBubble(clean);
+      setChatDraft('');
+      setChatOpen(false);
+      sound.playChat();
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('room:chat', { text: clean });
+      }
+    },
+    [],
+  );
+
+  const toggleSoundMute = useCallback(() => {
+    const next = !sound.isMuted();
+    sound.setMuted(next);
+    setMuted(next);
+  }, []);
+
+  const joinRoomByCode = useCallback(
+    (code: string) => {
+      const cleaned = code.trim().toUpperCase().slice(0, 18) || 'public';
+      setRequestedRoomCode(cleaned);
+      setRoomCodeInput('');
+      setRoomModalOpen(false);
+      notify(cleaned === 'public' ? 'Pindah ke Ruang Publik…' : `Bergabung ke ruang ${cleaned}…`, 'info');
+    },
+    [notify],
+  );
+
+  const radarMarkers = useMemo<RadarMarker[]>(() => {
+    const list: RadarMarker[] = Object.entries(regionInteractables).map(([key, item]) => {
+      const linked = missions.find((m) => m.mission_code === item.mission);
+      return {
+        id: `station-${key}`,
+        x: item.position[0],
+        z: item.position[2],
+        color: '#F59E0B',
+        completed: linked?.player_status === 'completed',
+      };
+    });
+    list.push({
+      id: 'discovery',
+      x: regionContent.discoveryPosition[0],
+      z: regionContent.discoveryPosition[1],
+      color: '#38BDF8',
+    });
+    return list;
+  }, [regionInteractables, missions, regionContent.discoveryPosition]);
+
+  const roomRosterForLeaderboard = useMemo(() => {
+    const entries = [
+      {
+        id: player?.id || 'me',
+        name: `${player?.player_name || 'Kamu'} (Kamu)`,
+        score: player?.total_score || 0,
+        isBot: false,
+      },
+      ...humanRoster.map((p) => {
+        const live = remoteStateRef.current[p.id] || p;
+        return {
+          id: live.id,
+          name: live.name,
+          score: live.eventScore || 0,
+          isBot: false,
+        };
+      }),
+      ...botRoster.map((b) => ({
+        id: b.id,
+        name: b.name,
+        score: b.eventScore || 0,
+        isBot: true,
+      })),
+    ];
+    return entries.sort((a, b) => b.score - a.score);
+  }, [player?.id, player?.player_name, player?.total_score, humanRoster, botRoster]);
 
   const completedCount = useMemo(() => missions.filter((mission) => mission.player_status === 'completed').length, [missions]);
   const nearestLabel = nearest === 'discovery'
@@ -626,11 +1200,23 @@ export default function GameWorld() {
           emoteRef={emoteRef}
           onEmoteStop={handleEmoteStop}
           onCharacterClick={toggleEmoteMenu}
-          onPosition={noopPosition}
+          onPosition={handlePlayerPosition}
           onNearest={handleNearestChange}
           onInteract={handleInteract}
           regionId={regionId}
-        />
+        >
+          <RemotePlayers
+            players={[...humanRoster, ...botRoster]}
+            stateRef={remoteStateRef}
+          />
+          <RoomEvents3D
+            regionId={regionId}
+            event={roomEvent}
+            playerPosRef={playerPosRef}
+            onCollectOrb={handleCollectOrb}
+            onZonePadChange={setActiveZonePad}
+          />
+        </GameScene>
       </GameErrorBoundary>
 
       <div className="pointer-events-none absolute inset-0">
@@ -683,6 +1269,11 @@ export default function GameWorld() {
               <Eye size={19} />
               <span className="font-mono text-[10px] font-bold uppercase tracking-wider">{cameraMode.toUpperCase()}</span>
             </button>
+            <button onClick={() => setRoomModalOpen(true)} className={`game-hud-button ${roomEvent ? '!bg-[#004D5B] !text-white' : ''}`} title="Ruang Multiplayer & Event">
+              <Users size={18} />
+              <span className="font-mono text-[10px] font-bold">{1 + humanRoster.length + botRoster.length}/{MAX_ROOM_PLAYERS}</span>
+              <span className="hidden xl:inline">{activeRoomCode}</span>
+            </button>
             <button onClick={() => setJournalOpen(true)} className="game-hud-button" title="Jurnal misi (M)"><ClipboardList size={19} /><span className="hidden lg:inline">Misi</span><span className="rounded-full bg-lime px-1.5 py-0.5 font-mono text-[8px] text-teal-dark">{completedCount}/3</span></button>
             <button onClick={() => setInventoryOpen(true)} className="game-hud-button" title="Inventaris (I)"><Backpack size={19} /><span className="hidden lg:inline">Ransel</span></button>
             <button onClick={() => setPairingOpen(true)} className={`game-hud-button ${controllerConnected ? '!bg-teal !text-white' : ''}`} title="Pasangkan ponsel (Q)">
@@ -691,6 +1282,56 @@ export default function GameWorld() {
             <ProfileMenu compact />
           </div>
         </header>
+
+        {roomEvent && !modalOpen && (
+          <div className="pointer-events-auto absolute left-1/2 top-20 z-10 w-[min(92vw,31rem)] -translate-x-1/2">
+            <div className="rounded-2xl border border-white/30 bg-teal-dark/92 px-4 py-3 text-white shadow-2xl backdrop-blur-md">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-7 w-7 place-items-center rounded-xl bg-lime text-teal-dark">
+                    <Zap size={15} />
+                  </span>
+                  <div>
+                    <p className="font-mono text-[8px] uppercase tracking-[0.2em] text-lime">
+                      {roomEvent.kind === 'orb-rush' ? 'Mini-Event · Data Orb Rush' : `Mini-Event · Cepat Tepat Ronde ${roomEvent.round || 1}/${roomEvent.totalRounds || 3}`}
+                    </p>
+                    <p className="text-xs font-bold leading-snug">
+                      {roomEvent.kind === 'orb-rush'
+                        ? `Kumpulkan orb bercahaya! Tersisa ${(roomEvent.orbs || []).filter((o) => !o.collectedBy).length}/${(roomEvent.orbs || []).length}`
+                        : roomEvent.question?.question}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-xl bg-white/15 px-2.5 py-1 font-mono text-xs font-bold text-lime">
+                  {eventSecondsLeft}d
+                </span>
+              </div>
+              {roomEvent.kind === 'zone-quiz' && roomEvent.question && (
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                  {roomEvent.question.options.map((opt, idx) => {
+                    const letter = ['A', 'B', 'C', 'D'][idx];
+                    const onPad = activeZonePad === idx;
+                    return (
+                      <div
+                        key={letter}
+                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                          onPad
+                            ? 'border-lime bg-lime text-teal-dark shadow-sm'
+                            : 'border-white/15 bg-white/10 text-white/90'
+                        }`}
+                      >
+                        <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md font-mono text-[10px] font-bold ${onPad ? 'bg-teal-dark text-lime' : 'bg-white/20 text-white'}`}>
+                          {letter}
+                        </span>
+                        <span className="truncate">{opt}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {cameraMode === 'fpp' && !modalOpen && (
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
@@ -730,6 +1371,16 @@ export default function GameWorld() {
           </Panel>
         </aside>
 
+        <div className="pointer-events-auto absolute bottom-36 left-5 hidden sm:block">
+          <MiniRadar
+            playerPos={{ x: radarSnap.x, z: radarSnap.z }}
+            cameraYaw={radarSnap.yaw}
+            markers={radarMarkers}
+            remotePlayers={[...humanRoster, ...botRoster]}
+            event={roomEvent}
+          />
+        </div>
+
         <div className="game-connection-status absolute bottom-24 left-5 hidden items-center gap-2 rounded-full bg-teal-dark/92 px-4 py-2 text-white shadow-lg sm:flex">
           {controllerConnected ? <Smartphone size={14} className="text-lime" /> : socketConnected ? <Radio size={14} className="text-lime" /> : <WifiOff size={14} className="text-red-300" />}
           <span className="font-mono text-[9px] uppercase tracking-wider">
@@ -763,6 +1414,53 @@ export default function GameWorld() {
         </div>
 
         <div className="pointer-events-auto absolute bottom-5 right-5 z-20 flex flex-col items-end gap-2">
+          {localChatBubble && (
+            <div className="max-w-xs rounded-2xl border border-teal/20 bg-white/95 px-3.5 py-2 text-xs font-bold text-teal-dark shadow-lg">
+              <span className="mr-1.5 font-mono text-[9px] uppercase tracking-wider text-teal">{player!.player_name}:</span>
+              {localChatBubble}
+            </div>
+          )}
+          {chatOpen && !modalOpen && (
+            <div className="w-64 rounded-2xl border border-teal/15 bg-white p-2.5 shadow-xl">
+              <p className="px-1.5 pb-1.5 font-mono text-[8px] font-bold uppercase tracking-widest text-teal-dark/45">
+                Quick Chat (T)
+              </p>
+              <div className="mb-2 flex flex-wrap gap-1">
+                {QUICK_CHAT_OPTIONS.map((phrase) => (
+                  <button
+                    key={phrase}
+                    type="button"
+                    onClick={() => sendChatMessage(phrase)}
+                    className="rounded-lg bg-teal-mist/70 px-2 py-1 text-[10px] font-bold text-teal-dark transition hover:bg-teal hover:text-white"
+                  >
+                    {phrase}
+                  </button>
+                ))}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendChatMessage(chatDraft);
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  value={chatDraft}
+                  onChange={(e) => setChatDraft(e.target.value)}
+                  maxLength={80}
+                  placeholder="Tulis pesan singkat…"
+                  className="min-w-0 flex-1 rounded-xl border border-teal/20 px-2.5 py-1.5 text-xs text-teal-dark outline-none focus:border-teal"
+                />
+                <button
+                  type="submit"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-teal text-white hover:bg-teal-dark"
+                  aria-label="Kirim pesan"
+                >
+                  <Send size={13} />
+                </button>
+              </form>
+            </div>
+          )}
           {emoteMenuOpen && !modalOpen && (
             <div className="w-48 rounded-2xl border border-teal/15 bg-white p-2 shadow-xl">
               <p className="px-2 pb-1.5 font-mono text-[8px] font-bold uppercase tracking-widest text-teal-dark/45">
@@ -799,16 +1497,37 @@ export default function GameWorld() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setEmoteMenuOpen((value) => !value)}
+              onClick={() => {
+                setChatOpen((v) => !v);
+                setEmoteMenuOpen(false);
+              }}
+              className={`flex items-center gap-1.5 rounded-2xl border border-teal/15 px-3 py-2.5 text-xs font-bold shadow-soft transition ${chatOpen ? 'bg-teal text-white' : 'bg-white/95 text-teal-dark hover:bg-white'}`}
+              title="Obrolan Cepat (T)"
+            >
+              <MessageCircle size={15} className={chatOpen ? 'text-lime' : 'text-teal'} />
+              <span className="hidden sm:inline">Chat</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEmoteMenuOpen((value) => !value);
+                setChatOpen(false);
+              }}
               className={`flex items-center gap-2 rounded-2xl border border-teal/15 px-3.5 py-2.5 text-xs font-bold shadow-soft transition ${activeEmote ? 'bg-teal text-white' : 'bg-white/95 text-teal-dark hover:bg-white'}`}
               title="Pilih Emote / Dance (B)"
             >
               <Smile size={16} className={activeEmote ? 'text-lime' : 'text-teal'} />
               <span>{activeEmote ? EMOTES.find((e) => e.id === activeEmote)?.label : 'Emote'}</span>
             </button>
-            <div className="hidden items-center gap-2 rounded-full bg-white/90 px-3 py-2 font-mono text-[8px] uppercase tracking-wider text-teal-dark/55 shadow-sm xl:flex">
-              <Volume2 size={12} /> Suara aktif
-            </div>
+            <button
+              type="button"
+              onClick={toggleSoundMute}
+              className="flex items-center gap-1.5 rounded-2xl border border-teal/15 bg-white/95 px-3 py-2.5 text-xs font-bold text-teal-dark shadow-soft transition hover:bg-white"
+              title={muted ? 'Aktifkan suara efek' : 'Bisukan suara efek'}
+              aria-label={muted ? 'Aktifkan suara' : 'Bisukan suara'}
+            >
+              {muted ? <VolumeX size={15} className="text-red-500" /> : <Volume2 size={15} className="text-teal" />}
+            </button>
           </div>
         </div>
       </div>
@@ -1140,6 +1859,93 @@ export default function GameWorld() {
                 </button>
               );
             })}
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={roomModalOpen} onClose={() => setRoomModalOpen(false)} title="Ruang Multiplayer & Mini-Event" maxWidth="max-w-xl">
+        <div className="p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-teal-dark p-4 text-white">
+            <div>
+              <p className="font-mono text-[8px] uppercase tracking-[0.2em] text-lime">Ruang Aktif · Maks {MAX_ROOM_PLAYERS} Pemain</p>
+              <p className="font-display mt-1 text-2xl">{activeRoomCode}</p>
+              <p className="mt-0.5 text-[11px] text-white/65">
+                {humanCount} pemain manusia · {botRoster.length} bot penjelajah
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const inviteUrl = `${window.location.origin}/play?region=${encodeURIComponent(regionId)}&room=${encodeURIComponent(activeRoomCode)}`;
+                  navigator.clipboard?.writeText(inviteUrl);
+                  notify('Tautan undangan ruang disalin!', 'success');
+                }}
+                className="flex items-center gap-1.5 rounded-xl bg-lime px-3 py-2 text-xs font-bold text-teal-dark transition hover:brightness-105"
+              >
+                <Copy size={14} /> Salin Undangan
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-teal/15 bg-[#F6FAFA] p-4">
+            <p className="font-mono text-[9px] font-bold uppercase tracking-wider text-teal">Pindah / Gabung Kode Ruang</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input
+                value={roomCodeInput}
+                onChange={(e) => setRoomCodeInput(e.target.value)}
+                placeholder="Mis. KELAS7A atau PRIVATE1"
+                className="min-w-0 flex-1 rounded-xl border border-teal/20 bg-white px-3 py-2 text-xs text-teal-dark outline-none focus:border-teal"
+              />
+              <Button size="sm" onClick={() => joinRoomByCode(roomCodeInput || 'PRIVATE1')}>Gabung</Button>
+              <Button size="sm" variant="secondary" onClick={() => joinRoomByCode('public')}>Ruang Publik</Button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-teal/15 bg-white p-4">
+            <p className="font-mono text-[9px] font-bold uppercase tracking-wider text-teal">Mulai Mini-Event Sekarang</p>
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => { launchRoomEvent('orb-rush'); setRoomModalOpen(false); }}
+                className="flex items-center gap-3 rounded-xl border border-cyan-200 bg-cyan-50/70 p-3 text-left transition hover:bg-cyan-100/70"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cyan-500 text-white"><Sparkles size={17} /></span>
+                <span>
+                  <span className="block text-xs font-bold text-teal-dark">Data Orb Rush</span>
+                  <span className="block text-[10px] text-teal-dark/55">Rebutan orb cyan (+50) & emas (+120)</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { launchRoomEvent('zone-quiz'); setRoomModalOpen(false); }}
+                className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-left transition hover:bg-amber-100/70"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-500 text-white"><Zap size={17} /></span>
+                <span>
+                  <span className="block text-xs font-bold text-teal-dark">Cepat Tepat Zona</span>
+                  <span className="block text-[10px] text-teal-dark/55">Berdiri di zona A/B/C/D yang benar</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 font-mono text-[9px] font-bold uppercase tracking-wider text-teal">Klasemen Ruang</p>
+            <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+              {roomRosterForLeaderboard.map((entry, idx) => (
+                <div key={entry.id} className="flex items-center justify-between rounded-xl border border-teal/10 bg-[#FAFBFB] px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-6 w-6 place-items-center rounded-lg bg-teal-mist font-mono text-[10px] font-bold text-teal-dark">
+                      {idx + 1}
+                    </span>
+                    <span className="font-bold text-teal-dark">{entry.name}</span>
+                    {entry.isBot && <Badge className="bg-teal-mist text-teal">Bot</Badge>}
+                  </div>
+                  <span className="font-mono text-xs font-bold text-teal">{entry.score}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </Modal>

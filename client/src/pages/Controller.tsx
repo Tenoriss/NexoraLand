@@ -1,5 +1,5 @@
 import { ComponentType, useCallback, useEffect, useRef, useState } from 'react';
-import { io, Socket } from 'socket.io-client';
+import { createRealtimeClient, RealtimeTransport } from '../lib/realtime';
 import { ArrowUp, Cable, Check, Gamepad2, Hand, Link2, LogOut, Maximize, Pause, Play, Radio, RotateCcw, Smartphone, Unplug, Wifi, WifiOff, X, Zap, type LucideIcon } from 'lucide-react';
 import { Button, Logo } from '../components/ui';
 import { useToast } from '../components/ui';
@@ -137,7 +137,7 @@ export default function Controller() {
   const [desktopConnected, setDesktopConnected] = useState(false);
   const [runHeld, setRunHeld] = useState(false);
   const [lastUiTap, setLastUiTap] = useState<'ok' | 'cancel' | 'exit' | null>(null);
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<RealtimeTransport | null>(null);
   const inputRef = useRef({ x: 0, y: 0, jump: false, run: false, interact: false });
   const sequence = useRef(0);
   const joined = useRef(false);
@@ -165,14 +165,7 @@ export default function Controller() {
     joined.current = false;
     setConnection('connecting');
 
-    const socket = io(window.location.origin, {
-      path: '/socket.io',
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionDelay: 600,
-      reconnectionDelayMax: 3000,
-      timeout: 10000,
-    });
+    const socket = createRealtimeClient();
     socketRef.current = socket;
     setConnectionDetail('Menghubungi server NEXORA…');
 

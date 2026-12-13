@@ -1,8 +1,9 @@
-import { memo, MutableRefObject, useEffect, useRef } from 'react';
+import { memo, MutableRefObject, ReactNode, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Physics, RigidBody, CapsuleCollider, RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { CharacterConfig } from '../lib/api';
+import { sound } from '../lib/sound';
 import { CharacterModel, EmoteId } from './CharacterModel';
 import { Island, getRegionCameraObstacles, nearestInteractable } from './Island';
 import { getRegionContent } from './regions';
@@ -62,7 +63,7 @@ const Player = memo(function Player({
   emoteRef: MutableRefObject<{ name: EmoteId | null; startedAt: number }>;
   onEmoteStop?: () => void;
   onCharacterClick?: () => void;
-  onPosition: (position: THREE.Vector3) => void;
+  onPosition: (position: THREE.Vector3, rotY: number, moving: boolean, running: boolean) => void;
   onNearest: (id: string | null) => void;
   onInteract: () => void;
   regionId: string;
@@ -191,6 +192,7 @@ const Player = memo(function Player({
     }
     if (enabled && (jumpPressed || keyboardJump.current) && grounded) {
       nextYVelocity = 7.4;
+      sound.playJump();
     }
     keyboardJump.current = false;
 
@@ -228,7 +230,10 @@ const Player = memo(function Player({
 
     const position = body.translation();
     _playerPos.set(position.x, position.y, position.z);
-    onPosition(_playerPos);
+    const movingNow = _moveDir.lengthSq() > 0.03 && grounded;
+    motionRef.current.moving = movingNow;
+    motionRef.current.running = running;
+    onPosition(_playerPos, model.current?.rotation.y || 0, movingNow, running);
     const nextNearest = nearestInteractable(_playerPos, regionId);
     if (nextNearest !== nearest.current) {
       nearest.current = nextNearest;
@@ -239,9 +244,6 @@ const Player = memo(function Player({
     previousControllerInteract.current = Boolean(controller.interact);
     if (enabled && (keyboardInteract.current || controllerInteract)) onInteract();
     keyboardInteract.current = false;
-
-    motionRef.current.moving = _moveDir.lengthSq() > 0.03 && grounded;
-    motionRef.current.running = running;
 
     if ((_moveDir.lengthSq() > 0.05 || !grounded) && emoteRef.current.name) {
       emoteRef.current.name = null;
@@ -352,6 +354,7 @@ export const GameScene = memo(function GameScene({
   onNearest,
   onInteract,
   regionId = 'caldera',
+  children,
 }: {
   config: CharacterConfig;
   spawn: [number, number];
@@ -361,10 +364,11 @@ export const GameScene = memo(function GameScene({
   emoteRef: MutableRefObject<{ name: EmoteId | null; startedAt: number }>;
   onEmoteStop?: () => void;
   onCharacterClick?: () => void;
-  onPosition: (position: THREE.Vector3) => void;
+  onPosition: (position: THREE.Vector3, rotY: number, moving: boolean, running: boolean) => void;
   onNearest: (id: string | null) => void;
   onInteract: () => void;
   regionId?: string;
+  children?: ReactNode;
 }) {
   const region = getRegionContent(regionId);
   const initialYaw = getDefaultCameraYaw(spawn);
@@ -414,6 +418,7 @@ export const GameScene = memo(function GameScene({
           regionId={regionId}
         />
       </Physics>
+      {children}
     </Canvas>
   );
 });
