@@ -278,7 +278,7 @@ npm test
 
 ### Verification performed in this workspace
 
-- `npm run build` (`tsc --noEmit && vite build`) — passed across all frontend routes, 3D scenes, and static assets (`client/public/instagram-qr.png`, `client/public/assets/nexora-world-map.png`)
+- `npm run build` (`tsc --noEmit && vite build`) — passed across all frontend routes, 3D scenes, and static assets (`client/public/instagram-qr.png`)
 - `npm test` — 13/13 checks passed, including desktop/controller `controller:input` and `controller:ui` forwarding, session-validated USB pairing, simulated `adb reverse` calls, and iPhone USB interface classification
 - Backend health (`/api/health`) and frontend HTTP checks — passed
 - Socket.IO desktop/controller pairing, input forwarding, and UI action forwarding — passed

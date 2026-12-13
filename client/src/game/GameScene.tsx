@@ -382,12 +382,14 @@ export const GameScene = memo(function GameScene({
       className="canvas-container"
     >
       <color attach="background" args={[region.theme.sky]} />
-      <fog attach="fog" args={[region.theme.fog, 32, 88]} />
-      <hemisphereLight args={[region.theme.sky, region.theme.hemisphere, 1.6]} />
+      <fog attach="fog" args={[region.theme.fog, 34, 92]} />
+      <ambientLight intensity={0.28} color="#FFF4E0" />
+      <hemisphereLight args={[region.theme.sky, region.theme.hemisphere, 1.45]} />
       <directionalLight
         castShadow
         position={[14, 24, 10]}
-        intensity={2.2}
+        intensity={2.25}
+        color="#FFF5DF"
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-28}
         shadow-camera-right={28}

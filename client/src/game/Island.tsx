@@ -4,6 +4,32 @@ import { RigidBody, CuboidCollider, CylinderCollider } from '@react-three/rapier
 import * as THREE from 'three';
 import { getRegionContent } from './regions';
 
+let cachedTerrainGrain: THREE.CanvasTexture | null = null;
+function getTerrainGrainTexture() {
+  if (cachedTerrainGrain) return cachedTerrainGrain;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#F5F5F5';
+    ctx.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 180; i += 1) {
+      const x = (i * 29) % 64;
+      const y = (i * 47) % 64;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.05)';
+      ctx.fillRect(x, y, i % 3 === 0 ? 3 : 2, 2);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(9, 9);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  cachedTerrainGrain = texture;
+  return texture;
+}
+
 export type InteractableId = 'data-center' | 'input' | 'process' | 'output' | 'cyber';
 
 export interface InteractableItem {
@@ -1266,8 +1292,77 @@ function PathBetween({ from, to, width = 1.5, color = '#DECDA6' }: { from: [numb
   return (
     <mesh receiveShadow position={[(from[0] + to[0]) / 2, 0.025, (from[1] + to[1]) / 2]} rotation={[-Math.PI / 2, 0, angle]}>
       <planeGeometry args={[width, length]} />
-      <meshStandardMaterial color={color} flatShading />
+      <meshStandardMaterial color={color} flatShading roughness={0.94} />
     </mesh>
+  );
+}
+
+const CLOUD_CLUSTERS: Array<{ x: number; y: number; z: number; s: number }> = [
+  { x: -16, y: 15, z: -12, s: 1.1 },
+  { x: 14, y: 16.5, z: -18, s: 1.3 },
+  { x: -10, y: 15.8, z: 17, s: 0.95 },
+  { x: 18, y: 14.5, z: 12, s: 1.15 },
+];
+
+const OUTER_SKERRIES: Array<{ x: number; z: number; r: number }> = [
+  { x: -27, z: -14, r: 2.3 },
+  { x: 26, z: -16, r: 2.7 },
+  { x: 28, z: 15, r: 2.1 },
+  { x: -25, z: 19, r: 2.5 },
+];
+
+function AtmosphereLayer({ groundColor, cliffColor }: { groundColor: string; cliffColor: string }) {
+  const shoreRef = useRef<THREE.Mesh>(null);
+  const cloudsRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (shoreRef.current) {
+      const pulse = 1 + Math.sin(t * 1.45) * 0.015;
+      shoreRef.current.scale.set(pulse, pulse, 1);
+    }
+    if (cloudsRef.current) {
+      cloudsRef.current.rotation.y = t * 0.014;
+    }
+  });
+
+  return (
+    <>
+      <mesh ref={shoreRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.2, 0]}>
+        <ringGeometry args={[21.7, 23.6, 28]} />
+        <meshBasicMaterial color="#EFFBFC" transparent opacity={0.46} />
+      </mesh>
+      {OUTER_SKERRIES.map((islet, index) => (
+        <group key={`skerry-${index}`} position={[islet.x, -1.25, islet.z]}>
+          <mesh position={[0, 0.25, 0]}>
+            <cylinderGeometry args={[islet.r * 0.85, islet.r, 0.65, 7]} />
+            <meshStandardMaterial color={cliffColor} flatShading roughness={0.95} />
+          </mesh>
+          <mesh position={[0, 0.6, 0]}>
+            <cylinderGeometry args={[islet.r * 0.68, islet.r * 0.82, 0.22, 7]} />
+            <meshStandardMaterial color={groundColor} flatShading roughness={0.95} />
+          </mesh>
+        </group>
+      ))}
+      <group ref={cloudsRef}>
+        {CLOUD_CLUSTERS.map((cloud, index) => (
+          <group key={`cloud-${index}`} position={[cloud.x, cloud.y, cloud.z]} scale={cloud.s}>
+            <mesh position={[0, 0, 0]}>
+              <dodecahedronGeometry args={[1.45, 0]} />
+              <meshStandardMaterial color="#FFFFFF" flatShading roughness={0.95} transparent opacity={0.88} />
+            </mesh>
+            <mesh position={[1.25, -0.25, 0.2]}>
+              <dodecahedronGeometry args={[1.0, 0]} />
+              <meshStandardMaterial color="#F8FCFD" flatShading roughness={0.95} transparent opacity={0.88} />
+            </mesh>
+            <mesh position={[-1.15, -0.3, -0.15]}>
+              <dodecahedronGeometry args={[0.92, 0]} />
+              <meshStandardMaterial color="#F8FCFD" flatShading roughness={0.95} transparent opacity={0.88} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </>
   );
 }
 
@@ -1276,28 +1371,26 @@ export const Island = memo(function Island({ regionId = 'caldera' }: { regionId?
   const style = BIOME_STYLES[regionId] || BIOME_STYLES.caldera;
   const layout = getRegionLayout(regionId);
   const interactables = getRegionInteractables(regionId);
+  const grainTexture = useMemo(() => getTerrainGrainTexture(), []);
 
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.25, 0]}>
         <planeGeometry args={[180, 180]} />
-        <meshStandardMaterial color={region.theme.water} transparent opacity={0.92} roughness={0.35} metalness={0.05} />
+        <meshStandardMaterial color={region.theme.water} transparent opacity={0.92} roughness={0.32} metalness={0.04} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.21, 0]}>
-        <ringGeometry args={[21.7, 23.4, 24]} />
-        <meshBasicMaterial color="#E8F7F9" transparent opacity={0.42} />
-      </mesh>
+      <AtmosphereLayer groundColor={region.theme.ground} cliffColor={region.theme.cliff} />
       <mesh receiveShadow position={[0, -1, 0]}>
-        <cylinderGeometry args={[20, 21.5, 2, 12]} />
-        <meshStandardMaterial color={region.theme.ground} flatShading />
+        <cylinderGeometry args={[20, 21.5, 2, 14]} />
+        <meshStandardMaterial color={region.theme.ground} map={grainTexture} flatShading roughness={0.95} />
       </mesh>
       <mesh receiveShadow position={[0, -0.8, 0]}>
-        <cylinderGeometry args={[21.7, 22.2, 1.1, 12]} />
-        <meshStandardMaterial color={region.theme.cliff} flatShading />
+        <cylinderGeometry args={[21.7, 22.2, 1.1, 14]} />
+        <meshStandardMaterial color={region.theme.cliff} map={grainTexture} flatShading roughness={0.95} />
       </mesh>
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-        <circleGeometry args={[19.6, 12]} />
-        <meshStandardMaterial color={region.theme.ground} flatShading />
+        <circleGeometry args={[19.6, 14]} />
+        <meshStandardMaterial color={region.theme.ground} map={grainTexture} flatShading roughness={0.95} />
       </mesh>
 
       {layout.paths.map((segment, index) => (

@@ -115,8 +115,17 @@ export const CharacterModel = memo(function CharacterModel({
       rightArm.current.rotation.z = THREE.MathUtils.damp(rightArm.current.rotation.z, rArmZ, 14, delta);
     }
     if (body.current) {
+      const targetLean = isMoving ? (isRunning ? 0.13 : 0.055) : 0;
+      const bounce = isMoving ? Math.abs(Math.sin(t * (isRunning ? 10 : 6.5))) : 0;
+      const stretchY = activeEmote === 'cheer' || activeEmote === 'dance' ? 1 + Math.abs(Math.sin(t * 6)) * 0.05 : 1 + bounce * 0.035;
+      const squashXZ = 1 / Math.sqrt(stretchY);
+
       body.current.position.y = THREE.MathUtils.damp(body.current.position.y, bodyY, 14, delta);
+      body.current.rotation.x = THREE.MathUtils.damp(body.current.rotation.x, targetLean, 12, delta);
       body.current.rotation.z = THREE.MathUtils.damp(body.current.rotation.z, bodyZ, 14, delta);
+      body.current.scale.y = THREE.MathUtils.damp(body.current.scale.y, stretchY, 14, delta);
+      body.current.scale.x = THREE.MathUtils.damp(body.current.scale.x, squashXZ, 14, delta);
+      body.current.scale.z = THREE.MathUtils.damp(body.current.scale.z, squashXZ, 14, delta);
       if (!spinning) {
         const curY = body.current.rotation.y;
         const diff = Math.atan2(Math.sin(bodyYRot - curY), Math.cos(bodyYRot - curY));
@@ -207,13 +216,72 @@ export const CharacterModel = memo(function CharacterModel({
         <ClayMaterial color={accent} roughness={0.95} />
       </RoundedBox>
       <RoundedBox args={[0.56, 0.62, 0.26]} radius={0.09} smoothness={2} castShadow position={[0, 1.13, -0.31]}>
-        <ClayMaterial color={style === 'cyber' ? '#36455A' : '#A87350'} />
+        <ClayMaterial color={style === 'cyber' ? '#2B3A4B' : style === 'scholar' ? '#6D4F3B' : style === 'creator' ? '#D97B93' : '#A87350'} />
+      </RoundedBox>
+      <RoundedBox args={[0.46, 0.24, 0.08]} radius={0.04} smoothness={2} position={[0, 0.99, -0.43]}>
+        <ClayMaterial color={style === 'cyber' ? '#1E293B' : accent} />
       </RoundedBox>
       {[-0.19, 0.19].map((x) => (
         <RoundedBox key={x} args={[0.08, 0.56, 0.08]} radius={0.025} smoothness={2} position={[x, 1.22, -0.15]}>
           <ClayMaterial color={style === 'cyber' ? '#24343A' : '#7C5239'} />
         </RoundedBox>
       ))}
+
+      {/* Style-specific backpack props & silhouettes */}
+      {style === 'trailblazer' && (
+        <group>
+          <mesh castShadow position={[0, 1.48, -0.31]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.11, 0.11, 0.6, 14]} />
+            <ClayMaterial color="#C1F283" />
+          </mesh>
+          <RoundedBox args={[0.08, 0.85, 0.06]} radius={0.02} smoothness={2} position={[0.02, 1.16, torsoDepth / 2 + 0.01]} rotation={[0, 0, -0.58]}>
+            <ClayMaterial color="#7C5239" />
+          </RoundedBox>
+        </group>
+      )}
+
+      {style === 'ranger' && (
+        <mesh castShadow position={[0.18, 1.25, -0.43]} rotation={[0.1, 0, -0.38]}>
+          <cylinderGeometry args={[0.055, 0.055, 0.58, 12]} />
+          <ClayMaterial color="#F4E8C8" />
+        </mesh>
+      )}
+
+      {style === 'cyber' && (
+        <group position={[0, 1.08, -0.46]}>
+          {[-0.14, 0.14].map((x) => (
+            <group key={x} position={[x, 0, 0]}>
+              <mesh castShadow>
+                <cylinderGeometry args={[0.07, 0.09, 0.34, 12]} />
+                <ClayMaterial color="#1E293B" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, -0.18, 0]}>
+                <sphereGeometry args={[0.055, 10, 8]} />
+                <meshStandardMaterial color="#38BDF8" emissive="#00E5FF" emissiveIntensity={0.7} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
+
+      {style === 'navigator' && (
+        <RoundedBox args={[0.14, 0.38, 0.05]} radius={0.02} smoothness={2} position={[0.16, 1.32, -0.26]} rotation={[0.25, 0, -0.18]}>
+          <ClayMaterial color="#FFD166" />
+        </RoundedBox>
+      )}
+
+      {style === 'creator' && (
+        <group position={[0.18, 1.46, -0.32]} rotation={[0.1, 0, -0.32]}>
+          <mesh>
+            <cylinderGeometry args={[0.022, 0.018, 0.42, 8]} />
+            <ClayMaterial color="#7C5239" />
+          </mesh>
+          <mesh position={[0, 0.23, 0]}>
+            <coneGeometry args={[0.045, 0.09, 10]} />
+            <ClayMaterial color="#FFF3B0" />
+          </mesh>
+        </group>
+      )}
 
       {/* Style-specific torso & waist outfits */}
       {(style === 'trailblazer' || style === 'ranger') && (
@@ -495,6 +563,9 @@ export const CharacterModel = memo(function CharacterModel({
             <sphereGeometry args={[0.012, 8, 8]} />
             <meshBasicMaterial color="#FFFFFF" />
           </mesh>
+          <RoundedBox args={[0.095, 0.022, 0.024]} radius={0.008} smoothness={2} position={[0, 0.072, 0.008]} rotation={[0, 0, x < 0 ? 0.08 : -0.08]}>
+            <ClayMaterial color={hair} roughness={0.95} />
+          </RoundedBox>
           {isGirl && (
             <mesh position={[x < 0 ? -0.042 : 0.042, 0.03, 0.012]} rotation={[0, 0, x < 0 ? -0.45 : 0.45]}>
               <boxGeometry args={[0.036, 0.011, 0.014]} />
@@ -548,6 +619,27 @@ export const CharacterModel = memo(function CharacterModel({
           <mesh position={[0.45, 2.03, 0.02]}>
             <cylinderGeometry args={[0.014, 0.018, 0.24, 8]} />
             <ClayMaterial color="#74B9FF" roughness={0.4} />
+          </mesh>
+        </group>
+      )}
+
+      {style === 'navigator' && !coveredHead && (
+        <group position={[0, 2.04, 0.355]} rotation={[-0.22, 0, 0]}>
+          {[-0.13, 0.13].map((x) => (
+            <group key={x} position={[x, 0, 0]}>
+              <mesh>
+                <torusGeometry args={[0.072, 0.018, 8, 20]} />
+                <ClayMaterial color="#7C5239" roughness={0.65} />
+              </mesh>
+              <mesh position={[0, 0, 0.005]}>
+                <cylinderGeometry args={[0.06, 0.06, 0.012, 14]} />
+                <meshStandardMaterial color="#FFE082" roughness={0.25} metalness={0.15} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, 0, 0]}>
+            <boxGeometry args={[0.12, 0.022, 0.02]} />
+            <ClayMaterial color="#7C5239" />
           </mesh>
         </group>
       )}
