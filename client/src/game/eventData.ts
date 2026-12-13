@@ -18,6 +18,7 @@ export const BOT_PROFILES: BotProfile[] = [
     config: {
       gender: 'girl',
       style: 'scholar',
+      spriteId: 'female2-0',
       hairStyle: 'ponytail',
       hatStyle: 'headband',
       skin: '#E0A882',
@@ -34,6 +35,7 @@ export const BOT_PROFILES: BotProfile[] = [
     config: {
       gender: 'boy',
       style: 'ranger',
+      spriteId: 'male3-0',
       hairStyle: 'spiky',
       hatStyle: 'explorer',
       skin: '#C98D64',
@@ -50,6 +52,7 @@ export const BOT_PROFILES: BotProfile[] = [
     config: {
       gender: 'girl',
       style: 'cyber',
+      spriteId: 'female1-3',
       hairStyle: 'pigtails',
       hatStyle: 'none',
       skin: '#F1C29B',

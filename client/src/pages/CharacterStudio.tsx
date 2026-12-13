@@ -1,135 +1,79 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { ArrowLeft, ArrowRight, Check, Dices, Rotate3D, Save, Shirt, Sparkles, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Dices, Rotate3D, Save, Sparkles, UserRound } from 'lucide-react';
 import { Badge, Button, Logo, Panel } from '../components/ui';
 import { useToast } from '../components/ui';
 import { useGame } from '../context/GameContext';
 import { CharacterConfig } from '../lib/api';
 import { CharacterModel } from '../game/CharacterModel';
+import { getSpriteSheetUrl, resolveSpriteCharacter, SPRITE_CHARACTERS, SpriteCharacter } from '../game/characterSprites';
 import { ProfileMenu } from '../components/ProfileMenu';
 
-const styles = [
-  { id: 'trailblazer', name: 'Pelopor', description: 'Sabuk kompas & pin emas', color: '#00A7C4' },
-  { id: 'scholar', name: 'Cendekia Pulau', description: 'Kacamata & dasi kupu-kupu', color: '#426905' },
-  { id: 'ranger', name: 'Penjaga Alam', description: 'Syal hangat & sabuk hutan', color: '#B65D65' },
-  { id: 'cyber', name: 'Penjaga Siber', description: 'Visor AR & lencana siber', color: '#6C5CE7' },
-  { id: 'navigator', name: 'Navigator Laut', description: 'Epaulet bahu & kerah pelaut', color: '#E09B3D' },
-  { id: 'creator', name: 'Kreator Pulau', description: 'Headphone clay & pin bintang', color: '#D96B98' },
-];
-
-const hairStyles = [
-  { id: 'classic', name: 'Klasik' },
-  { id: 'curly', name: 'Keriting' },
-  { id: 'spiky', name: 'Landak' },
-  { id: 'bun', name: 'Cepol' },
-  { id: 'bob', name: 'Bob' },
-  { id: 'ponytail', name: 'Kuncir' },
-  { id: 'pigtails', name: 'Kuncir Dua' },
-];
-
-const genders: { id: 'boy' | 'girl'; name: string }[] = [
-  { id: 'boy', name: 'Laki-laki' },
-  { id: 'girl', name: 'Perempuan' },
-];
-
-const hatStyles = [
-  { id: 'explorer', name: 'Petualang' },
-  { id: 'beanie', name: 'Kupluk' },
-  { id: 'cap', name: 'Topi Santai' },
-  { id: 'headband', name: 'Ikat Kepala' },
-  { id: 'none', name: 'Tanpa Topi' },
-];
-
-const skins = ['#F2C9A5', '#DDA174', '#C98D64', '#9C6547', '#684333'];
-const shirts = ['#00A7C4', '#00687A', '#B65D65', '#8A6BBE', '#E09B3D', '#426905', '#D96B98', '#3B82F6'];
-const pants = ['#003641', '#2C3A47', '#684333', '#5B6370'];
-const hairs = ['#2B2118', '#6A4025', '#C48B45', '#D9D2C5', '#8A4B32'];
-
-function Swatches({ values, selected, onChange, label }: { values: string[]; selected: string; onChange: (value: string) => void; label: string }) {
+function SpriteThumb({ sprite }: { sprite: SpriteCharacter }) {
+  // Each sheet is 256x576 (8 cols x 12 rows of 32x48).
+  // Show Front idle frame (col = 0, row = slot * 3 + 1) scaled 1.5x -> 48x72 box!
+  const row = sprite.slot * 3 + 1;
   return (
-    <div>
-      <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">{label}</p>
-      <div className="flex flex-wrap gap-2">
-        {values.map((color) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={`${label} ${color}`}
-            onClick={() => onChange(color)}
-            className={`grid h-9 w-9 place-items-center rounded-xl border-2 transition hover:scale-105 ${selected === color ? 'border-teal-dark ring-2 ring-teal-bright/30' : 'border-white shadow-sm'}`}
-            style={{ backgroundColor: color }}
-          >
-            {selected === color && <Check size={16} className="text-white drop-shadow" />}
-          </button>
-        ))}
-      </div>
-    </div>
+    <div
+      className="mx-auto h-[66px] w-[44px] shrink-0 overflow-hidden"
+      style={{
+        backgroundImage: `url(${getSpriteSheetUrl(sprite.sheet)})`,
+        backgroundSize: '352px 792px', // 8*44 x 12*66
+        backgroundPosition: `0px -${row * 66}px`,
+        backgroundRepeat: 'no-repeat',
+        imageRendering: 'pixelated',
+      }}
+      aria-hidden="true"
+    />
   );
 }
 
 export default function CharacterStudio() {
   const { player, saveCharacter } = useGame();
-  const [config, setConfig] = useState<CharacterConfig>(() => ({
-    gender: 'boy',
-    hairStyle: 'classic',
-    hatStyle: 'explorer',
-    ...player!.character_config,
-  }));
+  const [config, setConfig] = useState<CharacterConfig>(() => {
+    const base: CharacterConfig = {
+      gender: 'boy',
+      hairStyle: 'classic',
+      hatStyle: 'explorer',
+      ...player!.character_config,
+    };
+    const resolved = resolveSpriteCharacter(base);
+    return { ...base, spriteId: resolved.id, gender: resolved.gender };
+  });
+  const [filter, setFilter] = useState<'all' | 'boy' | 'girl'>('all');
+  const [previewMoving, setPreviewMoving] = useState(false);
   const [saving, setSaving] = useState(false);
   const { notify } = useToast();
   const navigate = useNavigate();
 
-  const update = (key: keyof CharacterConfig, value: string | boolean) => setConfig((current) => ({ ...current, [key]: value }));
-  const activeGender = config.gender === 'girl' ? 'girl' : 'boy';
-  const activeHatStyle = config.hat ? config.hatStyle || 'explorer' : 'none';
-  const activeHairStyle = config.hairStyle || 'classic';
+  const activeSprite = useMemo(() => resolveSpriteCharacter(config), [config]);
+  const visibleSprites = useMemo(
+    () => (filter === 'all' ? SPRITE_CHARACTERS : SPRITE_CHARACTERS.filter((s) => s.gender === filter)),
+    [filter],
+  );
 
-  function selectGender(nextGender: 'boy' | 'girl') {
-    setConfig((current) => {
-      const currentHair = current.hairStyle || 'classic';
-      const nextHair =
-        nextGender === 'girl' && currentHair === 'classic'
-          ? 'ponytail'
-          : nextGender === 'boy' && (currentHair === 'ponytail' || currentHair === 'pigtails')
-            ? 'classic'
-            : currentHair;
-      return { ...current, gender: nextGender, hairStyle: nextHair };
-    });
-  }
-
-  function selectHatStyle(id: string) {
-    if (id === 'none') {
-      setConfig((current) => ({ ...current, hat: false, hatStyle: 'none' }));
-    } else {
-      setConfig((current) => ({ ...current, hat: true, hatStyle: id }));
-    }
+  function selectSprite(sprite: SpriteCharacter) {
+    setConfig((current) => ({
+      ...current,
+      spriteId: sprite.id,
+      gender: sprite.gender,
+    }));
   }
 
   function randomize() {
-    const pick = <T,>(items: T[]) => items[Math.floor(Math.random() * items.length)];
-    const chosenGender = pick(['boy', 'girl'] as const);
-    const chosenHat = pick(hatStyles).id;
-    setConfig({
-      gender: chosenGender,
-      style: pick(styles).id,
-      hairStyle: pick(hairStyles).id,
-      hatStyle: chosenHat,
-      hat: chosenHat !== 'none',
-      skin: pick(skins),
-      shirt: pick(shirts),
-      pants: pick(pants),
-      hair: pick(hairs),
-    });
+    const pool = visibleSprites.length ? visibleSprites : SPRITE_CHARACTERS;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    selectSprite(picked);
   }
 
   async function save(andContinue = false) {
     setSaving(true);
     try {
       await saveCharacter(config);
-      notify('Karakter tersimpan. Penampilanmu keren, Penjelajah!', 'success');
+      notify(`Karakter "${activeSprite.name}" tersimpan!`, 'success');
       if (andContinue) navigate('/map');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Karakter tidak dapat disimpan.', 'error');
@@ -152,8 +96,8 @@ export default function CharacterStudio() {
         <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[.28em] text-teal-bright">Tahap 2 dari 3 · Studio Karakter</p>
-            <h1 className="font-display mt-1 text-5xl text-teal-dark">Pilih penjelajah clay-mu.</h1>
-            <p className="mt-2 text-sm text-teal-dark/55">Pilih style karakter, gaya rambut, dan topi favoritmu. Karakter yang disimpan akan muncul di pulau 3D.</p>
+            <h1 className="font-display mt-1 text-5xl text-teal-dark">Pilih penjelajah pikselmu.</h1>
+            <p className="mt-2 text-sm text-teal-dark/55">Pilih dari 24 karakter sprite HD-2D autentik. Putar pratinjau untuk melihat tampilan depan, samping, dan belakang.</p>
           </div>
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
             <span className="rounded-full bg-teal px-3 py-2 text-white">1 Pemain</span>
@@ -164,39 +108,44 @@ export default function CharacterStudio() {
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.05fr_.95fr]">
-          <Panel className="relative min-h-[540px] overflow-hidden bg-[radial-gradient(circle_at_28%_18%,#F3E8FF_0%,#DDF4F6_48%,#F4E8C8_100%)]">
+        <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
+          <Panel className="relative min-h-[520px] overflow-hidden bg-[radial-gradient(circle_at_28%_18%,#F3E8FF_0%,#DDF4F6_48%,#F4E8C8_100%)]">
             <div className="absolute left-5 top-5 z-10 flex items-center gap-2 rounded-full bg-white/95 px-3 py-2 text-[10px] text-teal shadow-sm">
-              <Rotate3D size={14} /> Geser untuk memutar · Gulir untuk zum
+              <Rotate3D size={14} /> Geser untuk memutar 360°
             </div>
             <div className="absolute right-5 top-5 z-10 flex items-center gap-2">
-              <Badge className="bg-white/90">Edisi claymorphism</Badge>
-              <Badge>{styles.find((style) => style.id === config.style)?.name || 'Pelopor'}</Badge>
+              <button
+                type="button"
+                onClick={() => setPreviewMoving((m) => !m)}
+                className={`rounded-full px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider shadow-sm transition ${previewMoving ? 'bg-teal text-white' : 'bg-white/95 text-teal-dark hover:bg-white'}`}
+              >
+                {previewMoving ? 'Animasi: Jalan' : 'Animasi: Diam'}
+              </button>
+              <Badge className="bg-white/95">{activeSprite.name}</Badge>
             </div>
             <Canvas
               shadows={{ type: THREE.PCFShadowMap }}
-              camera={{ position: [3.4, 2.6, 4.7], fov: 40 }}
+              camera={{ position: [2.8, 1.9, 4.1], fov: 38 }}
               dpr={[1, 1.25]}
               gl={{ antialias: true, powerPreference: 'high-performance' }}
             >
-              <ambientLight intensity={1.55} />
-              <directionalLight castShadow position={[4, 7, 5]} intensity={1.9} color="#FFF4E2" shadow-mapSize={[512, 512]} />
+              <ambientLight intensity={1.7} />
+              <directionalLight castShadow position={[4, 7, 5]} intensity={1.75} color="#FFF4E2" shadow-mapSize={[512, 512]} />
               <directionalLight position={[-4, 3, -3]} intensity={0.45} color="#DCD2FF" />
-              <group position={[0, -1.05, 0]}>
-                <CharacterModel config={config} />
+              <group position={[0, -0.95, 0]}>
+                <CharacterModel config={config} moving={previewMoving} />
               </group>
-              <mesh receiveShadow position={[0, -1.18, 0]}>
-                <cylinderGeometry args={[1.6, 1.72, 0.25, 36]} />
+              <mesh receiveShadow position={[0, -1.08, 0]}>
+                <cylinderGeometry args={[1.55, 1.68, 0.25, 36]} />
                 <meshStandardMaterial color="#B7A7D9" roughness={1} metalness={0} />
               </mesh>
               <ContactShadows
-                key={`${activeGender}-${config.style}-${activeHairStyle}-${activeHatStyle}`}
                 frames={1}
                 resolution={256}
-                position={[0, -1.05, 0]}
+                position={[0, -0.95, 0]}
                 opacity={0.28}
-                scale={7}
-                blur={2.8}
+                scale={6}
+                blur={2.4}
                 far={4}
                 color="#66557F"
               />
@@ -204,28 +153,30 @@ export default function CharacterStudio() {
                 enablePan={false}
                 enableDamping
                 dampingFactor={0.08}
-                minDistance={3.5}
-                maxDistance={7}
+                minDistance={3.0}
+                maxDistance={6.2}
                 minPolarAngle={Math.PI / 4}
-                maxPolarAngle={Math.PI / 1.85}
+                maxPolarAngle={Math.PI / 1.88}
                 autoRotate
-                autoRotateSpeed={1.0}
-                target={[0, 0.75, 0]}
+                autoRotateSpeed={1.3}
+                target={[0, 0.05, 0]}
               />
             </Canvas>
-            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-teal-dark/92 px-5 py-2 text-center text-white shadow-soft">
+            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-[#003641]/95 px-5 py-2 text-center text-white shadow-soft">
               <p className="font-display text-xl leading-none">{player!.player_name}</p>
-              <p className="mt-1 font-mono text-[8px] uppercase tracking-[.25em] text-lime">Siap berpetualang</p>
+              <p className="mt-1 font-mono text-[8px] uppercase tracking-[.22em] text-lime">
+                {activeSprite.name} · {activeSprite.role}
+              </p>
             </div>
           </Panel>
 
-          <Panel className="p-6 sm:p-7">
-            <div className="mb-6 flex items-center justify-between">
+          <Panel className="flex flex-col p-6 sm:p-7">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-teal-mist text-teal"><Shirt size={21} /></span>
+                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-teal-mist text-teal"><Sparkles size={21} /></span>
                 <div>
-                  <h2 className="font-display text-3xl text-teal-dark">Style & pakaian</h2>
-                  <p className="text-xs text-teal-dark/45">Setiap karakter punya aksesori clay unik.</p>
+                  <h2 className="font-display text-3xl text-teal-dark">Koleksi 24 Karakter</h2>
+                  <p className="text-xs text-teal-dark/45">Sprite HD-2D ringan dengan 4 arah & animasi jalan.</p>
                 </div>
               </div>
               <button onClick={randomize} className="flex items-center gap-2 rounded-xl bg-sand px-3 py-2 text-xs font-bold text-teal-dark transition hover:bg-[#EBD9A7]" title="Acak karakter">
@@ -233,81 +184,51 @@ export default function CharacterStudio() {
               </button>
             </div>
 
-            <div className="space-y-5">
-              <div>
-                <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">Karakter</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {genders.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => selectGender(item.id)}
-                      className={`flex items-center justify-center gap-2 rounded-2xl border-2 px-4 py-2.5 text-xs font-bold transition ${activeGender === item.id ? 'border-teal bg-teal text-white' : 'border-teal/10 bg-white text-teal-dark hover:border-teal/35'}`}
-                    >
-                      <UserRound size={15} /> {item.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">
-                  <Sparkles size={11} className="text-teal" /> Style karakter
-                </p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {styles.map((style) => (
-                    <button key={style.id} type="button" onClick={() => update('style', style.id)} className={`rounded-2xl border-2 p-3 text-left transition ${config.style === style.id ? 'border-teal bg-teal-mist' : 'border-teal/10 bg-white hover:border-teal/35'}`}>
-                      <span className="mb-2 block h-2.5 w-8 rounded-full" style={{ background: style.color }} />
-                      <span className="block text-xs font-bold text-teal-dark">{style.name}</span>
-                      <span className="mt-1 block text-[9px] leading-3 text-teal-dark/45">{style.description}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">Gaya rambut</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {hairStyles.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => update('hairStyle', item.id)}
-                        className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${activeHairStyle === item.id ? 'border-teal bg-teal text-white' : 'border-teal/15 bg-white text-teal-dark hover:border-teal/40'}`}
-                      >
-                        {item.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-teal-dark/50">Model topi</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {hatStyles.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => selectHatStyle(item.id)}
-                        className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${activeHatStyle === item.id ? 'border-teal bg-teal text-white' : 'border-teal/15 bg-white text-teal-dark hover:border-teal/40'}`}
-                      >
-                        {item.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <Swatches label="Warna kulit" values={skins} selected={config.skin} onChange={(value) => update('skin', value)} />
-              <Swatches label="Warna baju" values={shirts} selected={config.shirt} onChange={(value) => update('shirt', value)} />
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Swatches label={activeGender === 'girl' ? 'Rok & sepatu' : 'Celana'} values={pants} selected={config.pants} onChange={(value) => update('pants', value)} />
-                <Swatches label="Rambut" values={hairs} selected={config.hair} onChange={(value) => update('hair', value)} />
-              </div>
+            <div className="mb-4 flex items-center gap-2">
+              {([
+                { id: 'all', label: 'Semua (24)' },
+                { id: 'boy', label: 'Laki-laki (16)' },
+                { id: 'girl', label: 'Perempuan (8)' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${filter === tab.id ? 'border-teal bg-teal text-white' : 'border-teal/15 bg-white text-teal-dark hover:border-teal/40'}`}
+                >
+                  <UserRound size={13} /> {tab.label}
+                </button>
+              ))}
             </div>
 
-            <div className="mt-7 flex flex-col gap-3 border-t border-teal/10 pt-5 sm:flex-row">
+            <div className="grid max-h-[380px] grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4">
+              {visibleSprites.map((sprite) => {
+                const selected = activeSprite.id === sprite.id;
+                return (
+                  <button
+                    key={sprite.id}
+                    type="button"
+                    onClick={() => selectSprite(sprite)}
+                    className={`relative flex flex-col items-center rounded-2xl border-2 p-2.5 text-center transition hover:-translate-y-0.5 ${
+                      selected
+                        ? 'border-teal bg-teal-mist/85 shadow-soft'
+                        : 'border-teal/10 bg-[#FAFBFB] hover:border-teal/35 hover:bg-white'
+                    }`}
+                  >
+                    {selected && (
+                      <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-teal text-white">
+                        <Check size={12} />
+                      </span>
+                    )}
+                    <SpriteThumb sprite={sprite} />
+                    <span className="mt-1.5 block text-xs font-bold text-teal-dark">{sprite.name}</span>
+                    <span className="block truncate w-full text-[9px] text-teal-dark/50">{sprite.role}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-auto flex flex-col gap-3 border-t border-teal/10 pt-5 sm:flex-row">
               <Button variant="secondary" onClick={() => save(false)} disabled={saving}><Save size={17} /> Simpan penampilan</Button>
               <Button className="flex-1" size="lg" onClick={() => save(true)} disabled={saving}>
                 {saving ? 'Menyimpan penjelajah…' : <>Simpan & Pilih Peta <ArrowRight size={18} /></>}

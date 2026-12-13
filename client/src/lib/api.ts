@@ -1,6 +1,7 @@
 export interface CharacterConfig {
   gender?: 'boy' | 'girl';
   style: string;
+  spriteId?: string;
   skin: string;
   shirt: string;
   pants: string;
