@@ -176,10 +176,21 @@ export function attachSocketServer(httpServer, corsOrigin = true) {
       if (!context || context.role !== 'controller') return;
       const live = liveSessions.get(context.sessionId);
       if (!live || live.controllerSocketId !== socket.id) return;
-      const action = ['ok', 'cancel', 'exit'].includes(payload.action) ? payload.action : null;
+      const action = ['ok', 'cancel', 'exit', 'answer', 'camera', 'emote'].includes(payload.action) ? payload.action : null;
       if (!action) return;
       live.lastActivity = Date.now();
-      socket.to(roomName(context.sessionId)).emit('controller:ui', { action, sentAt: Date.now() });
+      const index = action === 'answer' && Number.isInteger(payload.index) ? clamp(payload.index, 0, 3) : undefined;
+      const emote = action === 'emote' && typeof payload.emote === 'string' ? payload.emote.slice(0, 16) : undefined;
+      socket.to(roomName(context.sessionId)).emit('controller:ui', { action, index, emote, sentAt: Date.now() });
+    });
+
+    socket.on('desktop:state', (payload = {}) => {
+      const context = socket.data.nexora;
+      if (!context || context.role !== 'desktop') return;
+      const live = liveSessions.get(context.sessionId);
+      if (!live || live.desktopSocketId !== socket.id) return;
+      live.lastActivity = Date.now();
+      socket.to(roomName(context.sessionId)).emit('desktop:state', payload);
     });
 
     socket.on('session:end', (_, acknowledge) => {

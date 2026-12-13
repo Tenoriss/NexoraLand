@@ -58,6 +58,15 @@ const ipoLessons = {
   },
 };
 
+export interface RemoteQuizSnapshot {
+  source: 'mission' | 'event';
+  title: string;
+  question: string;
+  options: string[];
+  selected: number | null;
+  secondsLeft?: number;
+}
+
 export function MissionDialog({
   mission,
   station,
@@ -65,6 +74,7 @@ export function MissionDialog({
   atLocation,
   onClose,
   onComplete,
+  onQuizChange,
 }: {
   mission: Mission;
   station?: 'input' | 'process' | 'output' | null;
@@ -72,6 +82,7 @@ export function MissionDialog({
   atLocation: boolean;
   onClose: () => void;
   onComplete: (mission: Mission, score: number, evidence?: string[]) => Promise<void>;
+  onQuizChange?: (quiz: RemoteQuizSnapshot | null) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -89,6 +100,22 @@ export function MissionDialog({
     setFinished(false);
     setSubmitting(false);
   }, [mission.id]);
+
+  useEffect(() => {
+    if (!onQuizChange) return;
+    if (mission.mission_code === 'cyber-guardian' && !finished) {
+      onQuizChange({
+        source: 'mission',
+        title: `${mission.title} · ${questionIndex + 1}/${quizQuestions.length}`,
+        question: question.question,
+        options: question.options,
+        selected: selectedAnswer,
+      });
+    } else {
+      onQuizChange(null);
+    }
+    return () => onQuizChange(null);
+  }, [mission.mission_code, mission.title, finished, questionIndex, question.question, question.options, selectedAnswer, onQuizChange]);
 
   async function complete(value: number, evidence?: string[]) {
     if (submitting) return;
@@ -237,6 +264,7 @@ export function MissionDialog({
                     return (
                       <button
                         key={option}
+                        data-remote-answer={index}
                         onClick={() => answer(index)}
                         disabled={reveal}
                         className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-left text-sm transition ${

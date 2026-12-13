@@ -1,9 +1,18 @@
-import { ComponentType, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRealtimeClient, RealtimeTransport } from '../lib/realtime';
-import { ArrowUp, Cable, Check, Gamepad2, Hand, Link2, LogOut, Maximize, Pause, Play, Radio, RotateCcw, Smartphone, Unplug, Wifi, WifiOff, X, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowUp, Cable, Check, Eye, Gamepad2, Hand, Link2, LogOut, Maximize, Music, Pause, Play, Radio, RefreshCw, RotateCcw, Smartphone, Sparkles, Unplug, Wifi, WifiOff, X, Zap, type LucideIcon } from 'lucide-react';
 import { Button, Logo } from '../components/ui';
 import { useToast } from '../components/ui';
 import { LandscapeGate } from '../components/LandscapeGate';
+
+interface ControllerQuizState {
+  source: 'mission' | 'event';
+  title: string;
+  question: string;
+  options: string[];
+  selected: number | null;
+  secondsLeft?: number;
+}
 
 type ConnectionState = 'idle' | 'connecting' | 'waiting' | 'connected' | 'error';
 
@@ -136,7 +145,9 @@ export default function Controller() {
   const [playerName, setPlayerName] = useState('');
   const [desktopConnected, setDesktopConnected] = useState(false);
   const [runHeld, setRunHeld] = useState(false);
-  const [lastUiTap, setLastUiTap] = useState<'ok' | 'cancel' | 'exit' | null>(null);
+  const [lastUiTap, setLastUiTap] = useState<string | null>(null);
+  const [desktopQuiz, setDesktopQuiz] = useState<ControllerQuizState | null>(null);
+  const [desktopCameraMode, setDesktopCameraMode] = useState<'tpp' | 'fpp'>('tpp');
   const socketRef = useRef<RealtimeTransport | null>(null);
   const inputRef = useRef({ x: 0, y: 0, jump: false, run: false, interact: false });
   const sequence = useRef(0);
@@ -225,6 +236,11 @@ export default function Controller() {
       notify(message, 'error');
       socket.disconnect();
     });
+    socket.on('desktop:state', (state: { quiz?: ControllerQuizState | null; cameraMode?: 'tpp' | 'fpp' }) => {
+      if (!state) return;
+      if ('quiz' in state) setDesktopQuiz(state.quiz || null);
+      if (state.cameraMode === 'tpp' || state.cameraMode === 'fpp') setDesktopCameraMode(state.cameraMode);
+    });
   }, [sessionId, token, notify]);
 
   useEffect(() => {
@@ -256,11 +272,18 @@ export default function Controller() {
     sendInput();
   }
 
-  function sendUiAction(action: 'ok' | 'cancel' | 'exit') {
-    setLastUiTap(action);
-    window.setTimeout(() => setLastUiTap((current) => (current === action ? null : current)), 180);
+  function sendUiAction(
+    action: 'ok' | 'cancel' | 'exit' | 'answer' | 'camera' | 'emote',
+    extra?: { index?: number; emote?: string },
+  ) {
+    const key = action === 'answer' ? `answer-${extra?.index}` : action === 'emote' ? `emote-${extra?.emote}` : action;
+    setLastUiTap(key);
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(14);
+    }
+    window.setTimeout(() => setLastUiTap((current) => (current === key ? null : current)), 180);
     if (!socketRef.current?.connected || !joined.current) return;
-    socketRef.current.emit('controller:ui', { action });
+    socketRef.current.emit('controller:ui', { action, ...extra });
   }
 
   function parseManualLink() {
@@ -337,6 +360,17 @@ export default function Controller() {
       <header className="controller-header relative z-10 flex items-center justify-between px-5 py-3">
         <Logo light compact={false} />
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              sendUiAction('camera');
+            }}
+            className={`flex h-10 items-center gap-1.5 rounded-xl px-3 font-mono text-[10px] font-bold uppercase tracking-wider transition ${desktopCameraMode === 'fpp' ? 'bg-lime text-teal-dark' : 'bg-white/10 text-white/85'}`}
+            aria-label="Ganti kamera FPP atau TPP"
+          >
+            <Eye size={15} /> {desktopCameraMode.toUpperCase()}
+          </button>
           <button onClick={toggleFullscreen} className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-white/75" aria-label="Layar penuh"><Maximize size={18} /></button>
           <button onClick={connect} className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-white/75" aria-label="Hubungkan ulang"><RotateCcw size={18} /></button>
         </div>
@@ -373,47 +407,165 @@ export default function Controller() {
         </div>
       )}
 
-      <main className="controller-main relative z-10 flex flex-1 items-center justify-around gap-3 px-5 py-6 sm:px-12">
+      <main className="controller-main relative z-10 flex flex-1 items-center justify-around gap-3 px-4 py-3 sm:px-10">
         <Joystick onChange={setMovement} />
 
-        <div className="controller-ui-buttons flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/5 p-2.5 backdrop-blur-sm">
-          <span className="font-mono text-[7px] uppercase tracking-[.22em] text-white/40">Menu Layar</span>
-          <button
-            type="button"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              sendUiAction('ok');
-            }}
-            onContextMenu={(event) => event.preventDefault()}
-            className={`controller-surface flex min-w-[5.5rem] items-center justify-center gap-1.5 rounded-xl border-2 border-white/30 bg-lime px-3 py-2.5 text-xs font-extrabold text-teal-dark shadow-lg transition-transform ${lastUiTap === 'ok' ? 'scale-90 brightness-110' : ''}`}
-            aria-label="OKE / Konfirmasi di layar"
-          >
-            <Check size={15} strokeWidth={2.8} /> OKE
-          </button>
-          <button
-            type="button"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              sendUiAction('cancel');
-            }}
-            onContextMenu={(event) => event.preventDefault()}
-            className={`controller-surface flex min-w-[5.5rem] items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3 py-2 text-[11px] font-bold text-white shadow transition-transform ${lastUiTap === 'cancel' ? 'scale-90 bg-white/25' : ''}`}
-            aria-label="Batal di layar"
-          >
-            <X size={14} strokeWidth={2.6} /> Batal
-          </button>
-          <button
-            type="button"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              sendUiAction('exit');
-            }}
-            onContextMenu={(event) => event.preventDefault()}
-            className={`controller-surface flex min-w-[5.5rem] items-center justify-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/35 px-3 py-2 text-[11px] font-bold text-red-100 shadow transition-transform ${lastUiTap === 'exit' ? 'scale-90 bg-red-500/55' : ''}`}
-            aria-label="Exit / Tutup dialog di layar"
-          >
-            <LogOut size={13} strokeWidth={2.5} /> Exit
-          </button>
+        <div className="controller-center-panel flex w-[min(42vw,20rem)] flex-col gap-2 rounded-2xl border border-white/15 bg-black/20 p-2.5 backdrop-blur-md">
+          {desktopQuiz ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-[8px] font-bold uppercase tracking-wider text-lime">
+                  {desktopQuiz.title}
+                </span>
+                {typeof desktopQuiz.secondsLeft === 'number' && (
+                  <span className="shrink-0 rounded-lg bg-lime/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-lime">
+                    {desktopQuiz.secondsLeft}d
+                  </span>
+                )}
+              </div>
+              <p className="line-clamp-2 text-[11px] font-bold leading-snug text-white">
+                {desktopQuiz.question}
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {desktopQuiz.options.slice(0, 4).map((opt, idx) => {
+                  const letter = ['A', 'B', 'C', 'D'][idx];
+                  const selected = desktopQuiz.selected === idx;
+                  return (
+                    <button
+                      key={letter}
+                      type="button"
+                      onPointerDown={(event) => {
+                        event.preventDefault();
+                        sendUiAction('answer', { index: idx });
+                      }}
+                      onContextMenu={(event) => event.preventDefault()}
+                      className={`controller-surface flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-left text-[10px] font-bold transition-transform ${
+                        selected
+                          ? 'border-lime bg-lime text-teal-dark shadow-md'
+                          : 'border-white/20 bg-white/10 text-white'
+                      } ${lastUiTap === `answer-${idx}` ? 'scale-95' : ''}`}
+                    >
+                      <span className={`grid h-4 w-4 shrink-0 place-items-center rounded font-mono text-[9px] font-extrabold ${selected ? 'bg-teal-dark text-lime' : 'bg-white/20 text-white'}`}>
+                        {letter}
+                      </span>
+                      <span className="truncate">{opt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    sendUiAction('ok');
+                  }}
+                  onContextMenu={(event) => event.preventDefault()}
+                  className={`controller-surface flex items-center justify-center gap-1 rounded-xl bg-lime py-1.5 text-[11px] font-extrabold text-teal-dark ${lastUiTap === 'ok' ? 'scale-95' : ''}`}
+                >
+                  <Check size={13} strokeWidth={2.8} /> OKE / Lanjut
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    sendUiAction('cancel');
+                  }}
+                  onContextMenu={(event) => event.preventDefault()}
+                  className={`controller-surface flex items-center justify-center gap-1 rounded-xl border border-white/20 bg-white/10 py-1.5 text-[11px] font-bold text-white ${lastUiTap === 'cancel' ? 'scale-95' : ''}`}
+                >
+                  <X size={13} /> Tutup
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[7px] uppercase tracking-[.2em] text-white/45">Menu & Jawab Cepat</span>
+                <span className="font-mono text-[7px] uppercase tracking-wider text-lime/80">Live Sync</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    sendUiAction('ok');
+                  }}
+                  onContextMenu={(event) => event.preventDefault()}
+                  className={`controller-surface flex items-center justify-center gap-1 rounded-xl border border-white/30 bg-lime py-2 text-[11px] font-extrabold text-teal-dark shadow ${lastUiTap === 'ok' ? 'scale-90 brightness-110' : ''}`}
+                  aria-label="OKE / Konfirmasi di layar"
+                >
+                  <Check size={13} strokeWidth={2.8} /> OKE
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    sendUiAction('cancel');
+                  }}
+                  onContextMenu={(event) => event.preventDefault()}
+                  className={`controller-surface flex items-center justify-center gap-1 rounded-xl border border-white/25 bg-white/15 py-2 text-[11px] font-bold text-white shadow ${lastUiTap === 'cancel' ? 'scale-90 bg-white/25' : ''}`}
+                  aria-label="Batal di layar"
+                >
+                  <X size={13} strokeWidth={2.6} /> Batal
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    sendUiAction('exit');
+                  }}
+                  onContextMenu={(event) => event.preventDefault()}
+                  className={`controller-surface flex items-center justify-center gap-1 rounded-xl border border-red-300/40 bg-red-500/35 py-2 text-[11px] font-bold text-red-100 shadow ${lastUiTap === 'exit' ? 'scale-90 bg-red-500/55' : ''}`}
+                  aria-label="Exit / Tutup dialog di layar"
+                >
+                  <LogOut size={12} strokeWidth={2.5} /> Exit
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5">
+                {(['A', 'B', 'C', 'D'] as const).map((letter, idx) => (
+                  <button
+                    key={letter}
+                    type="button"
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      sendUiAction('answer', { index: idx });
+                    }}
+                    onContextMenu={(event) => event.preventDefault()}
+                    className={`controller-surface rounded-xl border border-white/20 bg-white/10 py-1.5 font-mono text-xs font-extrabold text-white transition ${lastUiTap === `answer-${idx}` ? 'scale-90 border-lime bg-lime text-teal-dark' : ''}`}
+                    aria-label={`Pilih jawaban ${letter}`}
+                  >
+                    {letter}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5">
+                {([
+                  { id: 'wave', label: 'Hai', Icon: Hand },
+                  { id: 'dance', label: 'Joget', Icon: Music },
+                  { id: 'spin', label: 'Putar', Icon: RefreshCw },
+                  { id: 'cheer', label: 'Sorak', Icon: Sparkles },
+                ] as const).map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      sendUiAction('emote', { emote: id });
+                    }}
+                    onContextMenu={(event) => event.preventDefault()}
+                    className={`controller-surface flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-white/5 py-1.5 text-[9px] font-semibold text-white/80 ${lastUiTap === `emote-${id}` ? 'scale-90 bg-white/25 text-lime' : ''}`}
+                    aria-label={`Emote ${label}`}
+                  >
+                    <Icon size={12} />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="action-group flex flex-col items-center gap-5">

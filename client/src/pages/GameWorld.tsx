@@ -58,7 +58,7 @@ import {
   RoomEventState,
 } from '../game/multiplayerTypes';
 import { MiniRadar, RadarMarker } from '../components/MiniRadar';
-import { MissionDialog } from '../components/MissionDialog';
+import { MissionDialog, RemoteQuizSnapshot } from '../components/MissionDialog';
 import { InventoryModal } from '../components/InventoryModal';
 import { GameErrorBoundary } from '../components/GameErrorBoundary';
 import { RegionDiscoveryModal } from '../components/RegionDiscoveryModal';
@@ -131,7 +131,7 @@ export default function GameWorld() {
   const dragging = useRef(false);
   const lastPointer = useRef({ x: 0, y: 0 });
   const socketRef = useRef<RealtimeTransport | null>(null);
-  const remoteUiHandlerRef = useRef<(action: 'ok' | 'cancel' | 'exit') => void>(() => {});
+  const remoteUiHandlerRef = useRef<(payload: { action?: string; index?: number; emote?: string }) => void>(() => {});
   const sessionRetry = useRef(false);
   const nearestRef = useRef<string | null>(null);
   const announcedRegion = useRef('');
@@ -165,6 +165,7 @@ export default function GameWorld() {
   const [eventSecondsLeft, setEventSecondsLeft] = useState(0);
   const [activeZonePad, setActiveZonePad] = useState<number | null>(null);
   const [clickedZonePad, setClickedZonePad] = useState<number | null>(null);
+  const [missionQuiz, setMissionQuiz] = useState<RemoteQuizSnapshot | null>(null);
   const [radarSnap, setRadarSnap] = useState<{ x: number; z: number; yaw: number }>({
     x: spawn[0],
     z: spawn[1],
@@ -446,8 +447,8 @@ export default function GameWorld() {
     socket.on('controller:input', (input: ControllerInput) => {
       inputRef.current = input;
     });
-    socket.on('controller:ui', (payload: { action?: 'ok' | 'cancel' | 'exit' }) => {
-      if (payload?.action) remoteUiHandlerRef.current(payload.action);
+    socket.on('controller:ui', (payload: { action?: string; index?: number; emote?: string }) => {
+      if (payload?.action) remoteUiHandlerRef.current(payload);
     });
     socket.on('session:error', ({ message }) => notify(message, 'error'));
 
@@ -645,7 +646,46 @@ export default function GameWorld() {
     setEmoteMenuOpen(false);
   }, []);
 
-  remoteUiHandlerRef.current = (action: 'ok' | 'cancel' | 'exit') => {
+  const triggerEmote = useCallback((id: EmoteId | null) => {
+    if (!id || emoteRef.current.name === id) {
+      emoteRef.current = { name: null, startedAt: 0 };
+      setActiveEmote(null);
+      setEmoteMenuOpen(false);
+      return;
+    }
+    if (cameraRef.current.mode === 'fpp') {
+      cameraRef.current.mode = 'tpp';
+      cameraRef.current.pitch = 0.34;
+      setCameraMode('tpp');
+    }
+    emoteRef.current = { name: id, startedAt: performance.now() / 1000 };
+    setActiveEmote(id);
+    setEmoteMenuOpen(false);
+  }, []);
+
+  remoteUiHandlerRef.current = ({ action, index, emote }) => {
+    if (action === 'camera') {
+      toggleCameraMode();
+      return;
+    }
+    if (action === 'emote' && emote) {
+      triggerEmote(emote as EmoteId);
+      return;
+    }
+    if (action === 'answer' && typeof index === 'number') {
+      const dialog = document.querySelector('[role="dialog"]');
+      const answerBtn = dialog?.querySelector<HTMLButtonElement>(`[data-remote-answer="${index}"]:not(:disabled)`);
+      if (answerBtn) {
+        answerBtn.click();
+        return;
+      }
+      if (roomEventRef.current?.kind === 'zone-quiz') {
+        setClickedZonePad(index);
+        sound.playChat();
+      }
+      return;
+    }
+
     if (action === 'exit') {
       closeAllOverlays();
       return;
@@ -689,22 +729,24 @@ export default function GameWorld() {
     handleInteract();
   };
 
-  const triggerEmote = useCallback((id: EmoteId | null) => {
-    if (!id || emoteRef.current.name === id) {
-      emoteRef.current = { name: null, startedAt: 0 };
-      setActiveEmote(null);
-      setEmoteMenuOpen(false);
-      return;
+  // Sync active quiz & camera mode to paired smartphone controller
+  useEffect(() => {
+    if (!controllerConnected || !socketRef.current?.connected) return;
+    let quiz: RemoteQuizSnapshot | null = null;
+    if (missionQuiz) {
+      quiz = missionQuiz;
+    } else if (roomEvent?.kind === 'zone-quiz' && roomEvent.question) {
+      quiz = {
+        source: 'event',
+        title: `Cepat Tepat · Ronde ${roomEvent.round || 1}/${roomEvent.totalRounds || 3}`,
+        question: roomEvent.question.question,
+        options: roomEvent.question.options,
+        selected: activeZonePad ?? clickedZonePad,
+        secondsLeft: eventSecondsLeft,
+      };
     }
-    if (cameraRef.current.mode === 'fpp') {
-      cameraRef.current.mode = 'tpp';
-      cameraRef.current.pitch = 0.34;
-      setCameraMode('tpp');
-    }
-    emoteRef.current = { name: id, startedAt: performance.now() / 1000 };
-    setActiveEmote(id);
-    setEmoteMenuOpen(false);
-  }, []);
+    socketRef.current.emit('desktop:state', { quiz, cameraMode });
+  }, [controllerConnected, missionQuiz, roomEvent, activeZonePad, clickedZonePad, eventSecondsLeft, cameraMode]);
 
   const handleEmoteStop = useCallback(() => {
     setActiveEmote(null);
@@ -2014,8 +2056,9 @@ export default function GameWorld() {
           station={activeStation}
           ipoFound={ipoFound}
           atLocation={atMissionLocation}
-          onClose={() => { setActiveMission(null); setActiveStation(null); setAtMissionLocation(false); }}
+          onClose={() => { setActiveMission(null); setActiveStation(null); setAtMissionLocation(false); setMissionQuiz(null); }}
           onComplete={completeMission}
+          onQuizChange={setMissionQuiz}
         />
       )}
 

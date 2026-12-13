@@ -88,14 +88,15 @@ input[type='range'] { accent-color: #00687A; }
 
 @media (orientation: landscape) and (max-height: 600px) {
   .controller-header { padding: .35rem 1rem !important; }
-  .controller-status { margin-left: 1rem !important; margin-right: 1rem !important; padding: .4rem .75rem !important; }
-  .controller-main { padding: .25rem 2rem !important; gap: 2rem !important; }
-  .joystick-base { width: 9.5rem !important; height: 9.5rem !important; border-width: 4px !important; }
-  .joystick-knob { width: 4.5rem !important; height: 4.5rem !important; }
+  .controller-status { margin-left: 1rem !important; margin-right: 1rem !important; padding: .35rem .75rem !important; }
+  .controller-main { padding: .25rem 1rem !important; gap: .75rem !important; }
+  .controller-center-panel { width: min(46vw, 20rem) !important; padding: .5rem !important; }
+  .joystick-base { width: 8.75rem !important; height: 8.75rem !important; border-width: 4px !important; }
+  .joystick-knob { width: 4rem !important; height: 4rem !important; }
   .joystick-caption, .controller-footer { display: none !important; }
-  .action-button-large { width: 4.6rem !important; height: 4.6rem !important; }
-  .action-button-normal { width: 3.6rem !important; height: 3.6rem !important; }
-  .action-group { gap: .55rem !important; }
+  .action-button-large { width: 4.3rem !important; height: 4.3rem !important; }
+  .action-button-normal { width: 3.4rem !important; height: 3.4rem !important; }
+  .action-group { gap: .45rem !important; }
   .action-label { font-size: 7px !important; }
 }
 

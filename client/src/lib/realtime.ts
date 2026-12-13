@@ -113,6 +113,9 @@ class SupabaseRealtimeBridge implements RealtimeTransport {
         .on('broadcast', { event: 'controller:ui' }, ({ payload: ui }) => {
           if (role === 'desktop') this.trigger('controller:ui', ui);
         })
+        .on('broadcast', { event: 'desktop:state' }, ({ payload: state }) => {
+          if (role === 'controller') this.trigger('desktop:state', state);
+        })
         .subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
             await channel.track({ role, joinedAt: Date.now() });
@@ -133,7 +136,7 @@ class SupabaseRealtimeBridge implements RealtimeTransport {
       return;
     }
 
-    if (event === 'controller:input' || event === 'controller:ui') {
+    if (event === 'controller:input' || event === 'controller:ui' || event === 'desktop:state') {
       this.ctrlChannel?.send({ type: 'broadcast', event, payload });
       return;
     }
