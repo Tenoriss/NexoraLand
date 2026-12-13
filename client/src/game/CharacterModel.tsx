@@ -3,6 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CharacterConfig } from '../lib/api';
 import { getSpriteSheetUrl, resolveSpriteCharacter, SpriteSheetName } from './characterSprites';
+import {
+  EMOTE_SHEET_COLS,
+  EMOTE_SHEET_ROWS,
+  emoteRowIndex,
+  getOrBuildEmoteSheetTexture,
+} from './emoteSpriteSheet';
 
 export type EmoteId = 'wave' | 'dance' | 'spin' | 'cheer' | 'sit';
 
@@ -47,7 +53,6 @@ function getEmoteBubbleTexture(id: EmoteId): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Pill body + speech tail
     ctx.save();
     ctx.shadowColor = 'rgba(0, 34, 42, 0.25)';
     ctx.shadowBlur = 10;
@@ -64,7 +69,6 @@ function getEmoteBubbleTexture(id: EmoteId): THREE.CanvasTexture {
     ctx.strokeStyle = cfg.border;
     ctx.stroke();
 
-    // Small tail triangle
     ctx.beginPath();
     ctx.moveTo(78, 90);
     ctx.lineTo(64, 114);
@@ -119,9 +123,12 @@ export const CharacterModel = memo(function CharacterModel({
 }) {
   const rootRef = useRef<THREE.Group>(null);
   const billboardRef = useRef<THREE.Group>(null);
+  const materialRef = useRef<THREE.MeshStandardMaterial>(null);
   const emoteSpriteRef = useRef<THREE.Sprite>(null);
   const sitMatRef = useRef<THREE.Group>(null);
   const lastEmoteTextureRef = useRef<EmoteId | null>(null);
+  const emoteTexRef = useRef<THREE.Texture | null>(null);
+  const usingEmoteMapRef = useRef(false);
   const sprite = useMemo(() => resolveSpriteCharacter(config), [config]);
 
   const texture = useMemo(() => {
@@ -138,15 +145,25 @@ export const CharacterModel = memo(function CharacterModel({
   }, [sprite.sheet, sprite.slot]);
 
   useEffect(() => {
+    emoteTexRef.current?.dispose();
+    emoteTexRef.current = null;
+    usingEmoteMapRef.current = false;
+    if (materialRef.current) {
+      materialRef.current.map = texture;
+      materialRef.current.needsUpdate = true;
+    }
     return () => {
       texture.dispose();
+      emoteTexRef.current?.dispose();
+      emoteTexRef.current = null;
     };
   }, [texture]);
 
   useFrame((state) => {
     const root = rootRef.current;
     const billboard = billboardRef.current;
-    if (!root || !billboard) return;
+    const mat = materialRef.current;
+    if (!root || !billboard || !mat) return;
 
     const isMoving = motionRef ? motionRef.current.moving : moving;
     const isRunning = motionRef ? motionRef.current.running : running;
@@ -169,63 +186,116 @@ export const CharacterModel = memo(function CharacterModel({
     const camYaw = Math.atan2(_toCam.x, _toCam.z);
 
     let spinOffset = 0;
-    let forceFront = false;
     let bounceY = 0;
     let tiltZ = 0;
-    let scaleX = 1;
-    let scaleY = 1;
 
     if (isMoving) {
       const rate = isRunning ? 11 : 7;
       bounceY = Math.abs(Math.sin(t * rate)) * (isRunning ? 0.075 : 0.04);
       tiltZ = Math.sin(t * rate * 0.5) * 0.03;
-    } else if (activeEmote === 'wave') {
-      forceFront = true;
-      bounceY = Math.abs(Math.sin(t * 7.5)) * 0.11;
-      tiltZ = Math.sin(t * 7.5) * 0.14;
-      scaleX = 1 + Math.sin(t * 7.5) * 0.04;
-      scaleY = 1 - Math.sin(t * 7.5) * 0.04;
-    } else if (activeEmote === 'dance') {
-      spinOffset = Math.sin(t * 4.2) * 1.45;
-      bounceY = Math.abs(Math.sin(t * 8.4)) * 0.18;
-      tiltZ = Math.sin(t * 4.2) * 0.16;
-      scaleX = 1 + Math.sin(t * 8.4) * 0.08;
-      scaleY = 1 - Math.sin(t * 8.4) * 0.08;
     } else if (activeEmote === 'cheer') {
-      forceFront = true;
-      bounceY = Math.abs(Math.sin(t * 8)) * 0.34;
-      tiltZ = Math.sin(t * 8) * 0.08;
-      scaleX = 1 - Math.sin(t * 8) * 0.06;
-      scaleY = 1 + Math.sin(t * 8) * 0.1;
+      bounceY = Math.abs(Math.sin(t * 7.5)) * 0.24;
+    } else if (activeEmote === 'dance') {
+      bounceY = Math.abs(Math.sin(t * 6.5)) * 0.09;
+      tiltZ = Math.sin(t * 3.25) * 0.05;
     } else if (activeEmote === 'spin') {
       spinOffset = t * 7.2;
       bounceY = Math.abs(Math.sin(t * 6.5)) * 0.12;
     } else if (activeEmote === 'sit') {
-      forceFront = true;
-      bounceY = -0.26 + Math.sin(t * 2.4) * 0.015;
-      scaleX = 1.12;
-      scaleY = 0.78;
+      bounceY = -0.04;
     }
 
-    // Update floating emote bubble sprite & sitting cushion without React re-renders
+    // Check if this emote uses the synthesized moving-arms pixel sheet
+    const eRow = activeEmote ? emoteRowIndex(activeEmote) : null;
+    if (eRow !== null) {
+      if (!emoteTexRef.current) {
+        const built = getOrBuildEmoteSheetTexture(sprite, texture);
+        if (built) {
+          const cloned = built.clone();
+          cloned.magFilter = THREE.NearestFilter;
+          cloned.minFilter = THREE.NearestFilter;
+          cloned.generateMipmaps = false;
+          cloned.colorSpace = THREE.SRGBColorSpace;
+          cloned.needsUpdate = true;
+          emoteTexRef.current = cloned;
+        }
+      }
+      if (emoteTexRef.current) {
+        if (!usingEmoteMapRef.current) {
+          mat.map = emoteTexRef.current;
+          mat.needsUpdate = true;
+          usingEmoteMapRef.current = true;
+        }
+        const fps = activeEmote === 'sit' ? 3 : activeEmote === 'wave' ? 6.5 : 7.5;
+        const col = Math.floor(t * fps) % EMOTE_SHEET_COLS;
+        emoteTexRef.current.repeat.set(1 / EMOTE_SHEET_COLS, 1 / EMOTE_SHEET_ROWS);
+        emoteTexRef.current.offset.set(col / EMOTE_SHEET_COLS, 1 - (eRow + 1) / EMOTE_SHEET_ROWS);
+      }
+    } else {
+      if (usingEmoteMapRef.current) {
+        mat.map = texture;
+        mat.needsUpdate = true;
+        usingEmoteMapRef.current = false;
+      }
+
+      let effFwdX = _fwd.x;
+      let effFwdZ = _fwd.z;
+      if (spinOffset !== 0) {
+        const c = Math.cos(spinOffset);
+        const s = Math.sin(spinOffset);
+        effFwdX = _fwd.x * c + _fwd.z * s;
+        effFwdZ = -_fwd.x * s + _fwd.z * c;
+      }
+
+      const dot = effFwdX * _toCam.x + effFwdZ * _toCam.z;
+      const cross = effFwdX * _toCam.z - effFwdZ * _toCam.x;
+
+      const rowBase = sprite.slot * 3;
+      let rowOffset = 1;
+      let flipX = false;
+
+      if (dot > 0.52) {
+        rowOffset = 1;
+      } else if (dot < -0.52) {
+        rowOffset = 2;
+      } else {
+        rowOffset = 0;
+        flipX = cross > 0;
+      }
+
+      const col = isMoving
+        ? 4 + (Math.floor(t * (isRunning ? 11.5 : 8)) % 4)
+        : Math.floor(t * 4) % 4;
+
+      const row = rowBase + rowOffset;
+      if (flipX) {
+        texture.repeat.set(-1 / COLS, 1 / ROWS);
+        texture.offset.set((col + 1) / COLS, 1 - (row + 1) / ROWS);
+      } else {
+        texture.repeat.set(1 / COLS, 1 / ROWS);
+        texture.offset.set(col / COLS, 1 - (row + 1) / ROWS);
+      }
+    }
+
+    // Floating emote bubble & sitting cushion
     if (emoteSpriteRef.current) {
       if (activeEmote) {
         emoteSpriteRef.current.visible = true;
         if (lastEmoteTextureRef.current !== activeEmote) {
           lastEmoteTextureRef.current = activeEmote;
-          const mat = emoteSpriteRef.current.material as THREE.SpriteMaterial;
-          mat.map = getEmoteBubbleTexture(activeEmote);
-          mat.needsUpdate = true;
+          const bMat = emoteSpriteRef.current.material as THREE.SpriteMaterial;
+          bMat.map = getEmoteBubbleTexture(activeEmote);
+          bMat.needsUpdate = true;
         }
-        const popY = activeEmote === 'sit' ? 1.56 : 1.88 + bounceY * 0.6;
+        const popY = activeEmote === 'sit' ? 1.56 : 1.92 + bounceY * 0.6;
         const relYaw = camYaw - parentYaw;
         emoteSpriteRef.current.position.set(
-          Math.cos(relYaw) * 0.58,
-          popY + Math.sin(t * 5.2) * 0.06,
-          -Math.sin(relYaw) * 0.58,
+          Math.cos(relYaw) * 0.6,
+          popY + Math.sin(t * 5.2) * 0.05,
+          -Math.sin(relYaw) * 0.6,
         );
         const popScale = 1 + Math.sin(t * 6) * 0.04;
-        emoteSpriteRef.current.scale.set(1.25 * popScale, 0.625 * popScale, 1);
+        emoteSpriteRef.current.scale.set(1.22 * popScale, 0.61 * popScale, 1);
       } else {
         emoteSpriteRef.current.visible = false;
       }
@@ -236,53 +306,9 @@ export const CharacterModel = memo(function CharacterModel({
       sitMatRef.current.rotation.y = camYaw - parentYaw;
     }
 
-    // Rotate forward direction by spinOffset during 'spin' / 'dance'
-    let effFwdX = _fwd.x;
-    let effFwdZ = _fwd.z;
-    if (spinOffset !== 0) {
-      const c = Math.cos(spinOffset);
-      const s = Math.sin(spinOffset);
-      effFwdX = _fwd.x * c + _fwd.z * s;
-      effFwdZ = -_fwd.x * s + _fwd.z * c;
-    }
-
-    const dot = forceFront ? 1 : effFwdX * _toCam.x + effFwdZ * _toCam.z;
-    const cross = effFwdX * _toCam.z - effFwdZ * _toCam.x;
-
-    const rowBase = sprite.slot * 3;
-    let rowOffset = 1; // front
-    let flipX = false;
-
-    if (dot > 0.52) {
-      rowOffset = 1; // front
-    } else if (dot < -0.52) {
-      rowOffset = 2; // back
-    } else {
-      rowOffset = 0; // side profile (native art faces left)
-      flipX = cross > 0;
-    }
-
-    let col = 0;
-    if (isMoving || activeEmote === 'dance' || activeEmote === 'cheer') {
-      const fps = isRunning || activeEmote === 'dance' ? 11.5 : 8;
-      col = 4 + (Math.floor(t * fps) % 4);
-    } else {
-      col = Math.floor(t * 4) % 4;
-    }
-
-    const row = rowBase + rowOffset;
-    if (flipX) {
-      texture.repeat.set(-1 / COLS, 1 / ROWS);
-      texture.offset.set((col + 1) / COLS, 1 - (row + 1) / ROWS);
-    } else {
-      texture.repeat.set(1 / COLS, 1 / ROWS);
-      texture.offset.set(col / COLS, 1 - (row + 1) / ROWS);
-    }
-
     billboard.rotation.y = camYaw - parentYaw;
     billboard.rotation.z = tiltZ;
     billboard.position.y = FOOT_ALIGNED_Y + bounceY;
-    billboard.scale.set(scaleX, scaleY, 1);
   });
 
   return (
@@ -309,6 +335,7 @@ export const CharacterModel = memo(function CharacterModel({
         <mesh castShadow>
           <planeGeometry args={[PLANE_W, PLANE_H]} />
           <meshStandardMaterial
+            ref={materialRef}
             map={texture}
             alphaTest={0.45}
             transparent={false}
@@ -320,7 +347,7 @@ export const CharacterModel = memo(function CharacterModel({
       </group>
 
       {/* Floating RPG-style emote bubble */}
-      <sprite ref={emoteSpriteRef} visible={false} position={[0.58, 1.9, 0]} scale={[1.25, 0.625, 1]} renderOrder={14}>
+      <sprite ref={emoteSpriteRef} visible={false} position={[0.6, 1.92, 0]} scale={[1.22, 0.61, 1]} renderOrder={14}>
         <spriteMaterial transparent depthWrite={false} />
       </sprite>
     </group>
