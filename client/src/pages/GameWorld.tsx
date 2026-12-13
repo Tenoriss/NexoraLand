@@ -796,7 +796,7 @@ export default function GameWorld() {
         school: profile.school,
         config: profile.config,
         x: startX,
-        y: 0.85,
+        y: 0.74,
         z: startZ,
         rotY: angle + Math.PI,
         moving: false,
@@ -944,13 +944,14 @@ export default function GameWorld() {
       sound.playEventStart();
       if (socketRef.current?.connected) {
         socketRef.current.emit('room:event', { event: payload });
+      } else {
+        notify(
+          kind === 'orb-rush'
+            ? 'Event Dimulai: Data Orb Rush (35 detik)!'
+            : 'Event Dimulai: Cepat Tepat Zona A/B/C/D!',
+          'info',
+        );
       }
-      notify(
-        kind === 'orb-rush'
-          ? 'Event Dimulai: Data Orb Rush (35 detik)!'
-          : 'Event Dimulai: Cepat Tepat Zona A/B/C/D!',
-        'info',
-      );
     },
     [notify, regionId],
   );
@@ -1284,8 +1285,8 @@ export default function GameWorld() {
         </header>
 
         {roomEvent && !modalOpen && (
-          <div className="pointer-events-auto absolute left-1/2 top-20 z-10 w-[min(92vw,31rem)] -translate-x-1/2">
-            <div className="rounded-2xl border border-white/30 bg-teal-dark/92 px-4 py-3 text-white shadow-2xl backdrop-blur-md">
+          <div className="pointer-events-auto absolute left-1/2 top-[5.2rem] z-10 w-[min(92vw,28rem)] -translate-x-1/2 md:left-[calc(50%+6.5rem)]">
+            <div className="rounded-2xl border border-lime/40 bg-[#003641]/95 px-4 py-3 text-white shadow-2xl backdrop-blur-md">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="grid h-7 w-7 place-items-center rounded-xl bg-lime text-teal-dark">
@@ -1381,7 +1382,7 @@ export default function GameWorld() {
           />
         </div>
 
-        <div className="game-connection-status absolute bottom-24 left-5 hidden items-center gap-2 rounded-full bg-teal-dark/92 px-4 py-2 text-white shadow-lg sm:flex">
+        <div className="game-connection-status absolute bottom-24 left-5 hidden items-center gap-2 rounded-full bg-[#003641]/95 px-4 py-2 text-white shadow-lg sm:flex">
           {controllerConnected ? <Smartphone size={14} className="text-lime" /> : socketConnected ? <Radio size={14} className="text-lime" /> : <WifiOff size={14} className="text-red-300" />}
           <span className="font-mono text-[9px] uppercase tracking-wider">
             {controllerConnected ? 'Kontroler ponsel terhubung' : socketConnected ? 'Menunggu kontroler ponsel' : 'Menghubungkan sesi permainan…'}

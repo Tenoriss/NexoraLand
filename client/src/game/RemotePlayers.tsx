@@ -79,7 +79,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
 
   useEffect(() => {
     if (groupRef.current) {
-      groupRef.current.position.set(player.x, player.y, player.z);
+      groupRef.current.position.set(player.x, Math.max(0, player.y - 0.74), player.z);
       groupRef.current.rotation.y = player.rotY;
     }
   }, [player.id]);
@@ -88,8 +88,9 @@ const RemoteAvatar = memo(function RemoteAvatar({
     const delta = Math.min(rawDelta, 0.05);
     const live = stateRef.current[player.id] || player;
     if (groupRef.current) {
+      const targetY = Math.max(0, (live.y ?? 0.74) - 0.74);
       groupRef.current.position.x = THREE.MathUtils.damp(groupRef.current.position.x, live.x, 12, delta);
-      groupRef.current.position.y = THREE.MathUtils.damp(groupRef.current.position.y, live.y, 12, delta);
+      groupRef.current.position.y = THREE.MathUtils.damp(groupRef.current.position.y, targetY, 12, delta);
       groupRef.current.position.z = THREE.MathUtils.damp(groupRef.current.position.z, live.z, 12, delta);
       const curY = groupRef.current.rotation.y;
       const diff = Math.atan2(Math.sin(live.rotY - curY), Math.cos(live.rotY - curY));
@@ -103,7 +104,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   return (
     <group ref={groupRef}>
       <CharacterModel config={player.config} motionRef={motionRef} emoteRef={emoteRef} />
-      <sprite position={[0, activeChat ? 3.25 : 2.9, 0]} scale={[activeChat ? 3.2 : 2.6, activeChat ? 1.12 : 0.5, 1]}>
+      <sprite position={[0, activeChat ? 2.6 : 2.22, 0]} scale={[activeChat ? 3.2 : 2.6, activeChat ? 1.12 : 0.5, 1]}>
         <spriteMaterial map={tag.texture} transparent depthWrite={false} />
       </sprite>
     </group>
